@@ -28,29 +28,31 @@ def create_graph(NN, topology="erdos", p_er=0.5):
 
     return Adj, W
 
-def cost_fcn(zz, QQ, rr):
-    val = 0.5 * np.sum(QQ * zz**2, axis=-1) + np.sum(rr * zz, axis=-1)
-    grad = QQ * zz + rr
-    return val, grad
+def Quadratic_cost_fcn(QQ, rr):
+    def cost_fcn(zz):
+        val = 0.5 * np.sum(QQ * zz**2, axis=-1) + np.sum(rr * zz, axis=-1)
+        grad = QQ * zz + rr
+        return val, grad
+    return cost_fcn
 
-def gradient_tracking(A, z, s, Q, r, alpha, NN, maxIters, cost_distributed, results_cost, results_consensus, topology):
+def gradient_tracking(A, z, cost_fcn, alpha, maxIters):
     
+    NN = A.shape[0]
+    cost_distributed = np.zeros(maxIters)
+    s = np.zeros((maxIters, NN))
+
     for i in range(NN):
-        _, s[0, i] = cost_fcn(z[0, i], Q[i], r[i])
+        _, s[0, i] = cost_fcn(z[0, i])
 
     for k in range(maxIters - 1):
         z[k + 1] = A @ z[k] - alpha * s[k]
         s[k + 1] = A @ s[k]
         for i in range(NN):
-            _, grad_new = cost_fcn(z[k + 1, i], Q[i], r[i])
-            _, grad_old = cost_fcn(z[k, i], Q[i], r[i])
+            _, grad_new = cost_fcn[i](z[k + 1, i])
+            _, grad_old = cost_fcn[i](z[k, i])
             s[k + 1, i] += grad_new - grad_old
-            cost_distributed[k] += cost_fcn(z[k, i], Q[i], r[i])[0]
+            cost_distributed[k] += cost_fcn[i](z[k, i])[0]
 
-    cost_distributed[-1] = np.sum([cost_fcn(z[-1, i], Q[i], r[i])[0] for i in range(NN)])
-    results_cost[topology] = np.abs(cost_distributed - cost_opt)
-    z_avg = np.mean(z, axis=1)
-    consensus_error = np.linalg.norm(z - z_avg[:, None, :], axis=2)
-    results_consensus[topology] = consensus_error
+    cost_distributed[-1] = np.sum([cost_fcn[i](z[-1, i], Q[i], r[i])[0] for i in range(NN)])
 
-    return results_cost, results_consensus
+    return cost_distributed, z
