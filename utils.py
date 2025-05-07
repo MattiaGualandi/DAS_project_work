@@ -53,6 +53,6 @@ def gradient_tracking(A, z, cost_fcn, alpha, maxIters):
             s[k + 1, i] += grad_new - grad_old
             cost_distributed[k] += cost_fcn[i](z[k, i])[0]
 
-    cost_distributed[-1] = np.sum([cost_fcn[i](z[-1, i], Q[i], r[i])[0] for i in range(NN)])
+    cost_distributed[-1] = np.sum([cost_fcn[i](z[-1, i])[0] for i in range(NN)])
 
     return cost_distributed, z
