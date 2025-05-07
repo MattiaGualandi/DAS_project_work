@@ -1,3 +1,5 @@
+# Functions Task 1
+
 import numpy as np
 import networkx as nx
 
@@ -28,10 +30,10 @@ def create_graph(NN, topology="erdos", p_er=0.5):
 
     return Adj, W
 
-def Quadratic_cost_fcn(QQ, rr):
+def quadratic_cost_fcn(QQ, rr):
     def cost_fcn(zz):
         val = 0.5 * np.sum(QQ * zz**2, axis=-1) + np.sum(rr * zz, axis=-1)
-        grad = QQ * zz + rr
+        grad = np.array(QQ * zz + rr)
         return val, grad
     return cost_fcn
 
@@ -39,10 +41,10 @@ def gradient_tracking(A, z, cost_fcn, alpha, maxIters):
     
     NN = A.shape[0]
     cost_distributed = np.zeros(maxIters)
-    s = np.zeros((maxIters, NN))
+    s = np.zeros((maxIters, NN, z.shape[2]))
 
     for i in range(NN):
-        _, s[0, i] = cost_fcn(z[0, i])
+        _, s[0, i] = cost_fcn[i](z[0, i])
 
     for k in range(maxIters - 1):
         z[k + 1] = A @ z[k] - alpha * s[k]
