@@ -37,11 +37,32 @@ def cost_fcn(zz, QQ, rr):
     grad = QQ * zz + rr
     return val, grad
 
+def gradient_tracking(A, z, s, Q, r, alpha):
+    for i in range(NN):
+        _, s[0, i] = cost_fcn(z[0, i], Q[i], r[i])
+
+    for k in range(maxIters - 1):
+        z[k + 1] = A @ z[k] - alpha * s[k]
+        s[k + 1] = A @ s[k]
+        for i in range(NN):
+            _, grad_new = cost_fcn(z[k + 1, i], Q[i], r[i])
+            _, grad_old = cost_fcn(z[k, i], Q[i], r[i])
+            s[k + 1, i] += grad_new - grad_old
+            cost_distributed[k] += cost_fcn(z[k, i], Q[i], r[i])[0]
+
+    cost_distributed[-1] = np.sum([cost_fcn(z[-1, i], Q[i], r[i])[0] for i in range(NN)])
+    results_cost[topology] = np.abs(cost_distributed - cost_opt)
+    z_avg = np.mean(z, axis=1)
+    consensus_error = np.linalg.norm(z - z_avg[:, None, :], axis=2)
+    results_consensus[topology] = consensus_error
+
+    return results_cost, results_consensus
+
 # Parameters
 NN = 10
-d = 5
-maxIters = 200
-alpha = 0.1
+d = 2
+maxIters = 500
+alpha = 0.01
 
 # Local cost parameters
 Q = np.random.uniform(size=(NN, d))
@@ -63,25 +84,9 @@ for topology in graph_types:
     s = np.zeros((maxIters, NN, d))
     cost_distributed = np.zeros(maxIters)
 
-    for i in range(NN):
-        _, s[0, i] = cost_fcn(z[0, i], Q[i], r[i])
-
     Adj, A = create_graph(NN, topology)
 
-    for k in range(maxIters - 1):
-        z[k + 1] = A @ z[k] - alpha * s[k]
-        s[k + 1] = A @ s[k]
-        for i in range(NN):
-            _, grad_new = cost_fcn(z[k + 1, i], Q[i], r[i])
-            _, grad_old = cost_fcn(z[k, i], Q[i], r[i])
-            s[k + 1, i] += grad_new - grad_old
-            cost_distributed[k] += cost_fcn(z[k, i], Q[i], r[i])[0]
-
-    cost_distributed[-1] = np.sum([cost_fcn(z[-1, i], Q[i], r[i])[0] for i in range(NN)])
-    results_cost[topology] = np.abs(cost_distributed - cost_opt)
-    z_avg = np.mean(z, axis=1)
-    consensus_error = np.linalg.norm(z - z_avg[:, None, :], axis=2)
-    results_consensus[topology] = consensus_error
+    results_cost, results_consensus = gradient_tracking(A, z, s, Q, r, alpha)
 
 # Plotting cost and average consensus error
 fig, axes = plt.subplots(1, 2, figsize=(12, 5))
