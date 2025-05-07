@@ -1,23 +1,36 @@
+
 import numpy as np
 import networkx as nx
 import matplotlib.pyplot as plt
 
 np.random.seed(0)
 
-def create_graph(NN, p_er):
-    ONES = np.ones((NN, NN))
-    while 1:
-        G = nx.erdos_renyi_graph(NN, p_er)
-        Adj = nx.adjacency_matrix(G).toarray()
-        test = np.linalg.matrix_power(Adj + np.eye(NN), NN)
-        if np.all(test > 0):
-            break
-    A = Adj + np.eye(NN)
-    while any(abs(np.sum(A, axis=1) - 1) > 1e-10):
-        A = A / (A @ ONES)
-        A = A / (ONES.T @ A)
-        A = np.abs(A)
-    return Adj, A
+def create_graph(NN, topology="erdos", p_er=0.5):
+    if topology == "erdos":
+        while True:
+            G = nx.erdos_renyi_graph(NN, p_er)
+            if nx.is_connected(G):
+                break
+    elif topology == "cycle":
+        G = nx.cycle_graph(NN)
+    elif topology == "path":
+        G = nx.path_graph(NN)
+    elif topology == "star":
+        G = nx.star_graph(NN - 1)
+    else:
+        raise ValueError("Unknown topology type")
+
+    Adj = nx.adjacency_matrix(G).toarray()
+
+    # Metropolis-Hastings weights
+    W = np.zeros((NN, NN))
+    for i in range(NN):
+        for j in range(NN):
+            if Adj[i, j] == 1:
+                W[i, j] = 1 / (1 + max(np.sum(Adj[i]), np.sum(Adj[j])))
+        W[i, i] = 1 - np.sum(W[i])
+
+    return Adj, W
 
 def cost_fcn(zz, QQ, rr):
     val = 0.5 * np.sum(QQ * zz**2, axis=-1) + np.sum(rr * zz, axis=-1)
@@ -25,97 +38,83 @@ def cost_fcn(zz, QQ, rr):
     return val, grad
 
 # Parameters
-NN = 10          # number of agents
-d = 5            # dimension of z
+NN = 10
+d = 5
 maxIters = 200
-alpha = 0.01
+alpha = 0.1
 
-# Local cost function parameters
+# Local cost parameters
 Q = np.random.uniform(size=(NN, d))
 r = np.random.normal(size=(NN, d))
 
 Qcentr = np.sum(Q, axis=0)
 rcentr = np.sum(r, axis=0)
 z_opt = -rcentr / Qcentr
-cost_opt, _ = cost_fcn(z_opt, Qcentr, rcentr)
+cost_opt = np.sum(cost_fcn(z_opt, Q, r)[0])
 
-# Initialization
-z = np.zeros((maxIters, NN, d))
-s = np.zeros((maxIters, NN, d))
-cost = np.zeros(maxIters)
+graph_types = ['erdos', 'cycle', 'path', 'star']
+results_cost = {}
+results_consensus = {}
 
-for i in range(NN):
-    _, s[0, i] = cost_fcn(z[0, i], Q[i], r[i])
+for topology in graph_types:
+    print(f"Running Gradient Tracking on {topology} graph...")
 
-Adj, A = create_graph(NN, 0.5)
+    z = np.zeros((maxIters, NN, d))
+    s = np.zeros((maxIters, NN, d))
+    cost_distributed = np.zeros(maxIters)
 
-# Gradient Tracking Iterations
-for k in range(maxIters - 1):
-    z[k + 1] = A @ z[k] - alpha * s[k]
-    s[k + 1] = A @ s[k]
     for i in range(NN):
-        _, grad_new = cost_fcn(z[k + 1, i], Q[i], r[i])
-        _, grad_old = cost_fcn(z[k, i], Q[i], r[i])
-        s[k + 1, i] += grad_new - grad_old
-        cost[k] += cost_fcn(z[k, i], Q[i], r[i])[0]
+        _, s[0, i] = cost_fcn(z[0, i], Q[i], r[i])
 
-# Cost function plot (centralized convergence)
-fig, axes = plt.subplots(figsize=(10, 5), nrows=1, ncols=2)
+    Adj, A = create_graph(NN, topology)
 
-axes[0].semilogy(np.abs(cost[:-1] - np.sum(cost_opt)), label='Cost error')
-axes[0].set_title("Centralized Cost Convergence")
-axes[0].set_xlabel("Iterations")
-axes[0].set_ylabel("|Cost - Cost*|")
-axes[0].grid(True)
-axes[0].legend()
+    for k in range(maxIters - 1):
+        z[k + 1] = A @ z[k] - alpha * s[k]
+        s[k + 1] = A @ s[k]
+        for i in range(NN):
+            _, grad_new = cost_fcn(z[k + 1, i], Q[i], r[i])
+            _, grad_old = cost_fcn(z[k, i], Q[i], r[i])
+            s[k + 1, i] += grad_new - grad_old
+            cost_distributed[k] += cost_fcn(z[k, i], Q[i], r[i])[0]
 
-# Consensus error plot
-z_avg = np.mean(z, axis=1)
-consensus_error = np.linalg.norm(z - z_avg[:, None, :], axis=2)
+    cost_distributed[-1] = np.sum([cost_fcn(z[-1, i], Q[i], r[i])[0] for i in range(NN)])
+    results_cost[topology] = np.abs(cost_distributed - cost_opt)
+    z_avg = np.mean(z, axis=1)
+    consensus_error = np.linalg.norm(z - z_avg[:, None, :], axis=2)
+    results_consensus[topology] = consensus_error
 
-for i in range(NN):
-    axes[1].semilogy(consensus_error[:, i], label=f"Agent {i}")
-axes[1].set_title("Consensus Error")
-axes[1].set_xlabel("Iterations")
-axes[1].set_ylabel("||z_i - z_avg||")
-axes[1].grid(True)
+# Plotting cost and average consensus error
+fig, axes = plt.subplots(1, 2, figsize=(12, 5))
 
-plt.tight_layout()
-plt.show()
-
-from scipy.optimize import minimize
-
-# Centralized reference
-z_opt = -np.sum(r, axis=0) / np.sum(Q, axis=0)  # same as before
-cost_opt = np.sum(cost_fcn(z_opt, Q, r)[0])     # total centralized cost
-
-# Recompute distributed cost per iteration and centralized cost per iteration
-cost_distributed = np.zeros(maxIters)
-for k in range(maxIters):
-    for i in range(NN):
-        cost_distributed[k] += cost_fcn(z[k, i], Q[i], r[i])[0]
-
-# Plotting
-fig, axes = plt.subplots(figsize=(10, 5), nrows=1, ncols=2)
-
-# Plot cost error wrt centralized solution
-axes[0].semilogy(np.abs(cost_distributed - cost_opt), label='|Distributed Cost - Centralized Cost|')
+for topo in graph_types:
+    axes[0].semilogy(results_cost[topo], label=topo)
 axes[0].set_title("Cost Convergence vs Centralized Optimum")
 axes[0].set_xlabel("Iterations")
-axes[0].set_ylabel("Error")
+axes[0].set_ylabel("Cost Error")
 axes[0].legend()
 axes[0].grid(True)
 
-# Consensus error
-z_avg = np.mean(z, axis=1)
-consensus_error = np.linalg.norm(z - z_avg[:, None, :], axis=2)
-
-for i in range(NN):
-    axes[1].semilogy(consensus_error[:, i], label=f"Agent {i}")
-axes[1].set_title("Consensus Error")
+for topo in graph_types:
+    avg_consensus_error = np.mean(results_consensus[topo], axis=1)
+    axes[1].semilogy(avg_consensus_error, label=topo)
+axes[1].set_title("Average Consensus Error")
 axes[1].set_xlabel("Iterations")
 axes[1].set_ylabel("||z_i - z_avg||")
+axes[1].legend()
 axes[1].grid(True)
 
 plt.tight_layout()
 plt.show()
+
+# Plot each agent's consensus error for each graph type
+for topo in graph_types:
+    fig, ax = plt.subplots(figsize=(10, 5))
+    for i in range(NN):
+        ax.semilogy(results_consensus[topo][:, i], label=f"Agent {i}")
+    ax.set_title(f"Consensus Error per Agent ({topo} graph)")
+    ax.set_xlabel("Iterations")
+    ax.set_ylabel("||z_i - z_avg||")
+    ax.grid(True)
+    ax.legend()
+    plt.tight_layout()
+    plt.show()
