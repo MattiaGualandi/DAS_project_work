@@ -11,7 +11,7 @@ np.random.seed(0)
 # Parameters
 NN = 10
 d = 2
-maxIters = 500
+maxIters = 750
 alpha = 0.01
 
 # Local cost_function
@@ -45,6 +45,7 @@ for topology in graph_types:
     z_avg = np.mean(z, axis=1)
     consensus_error = np.linalg.norm(z - z_avg[:, None, :], axis=2)
     results_consensus[topology] = consensus_error
+    print((z_opt-z_avg)/z_opt)
 
 
 # Plotting cost and average consensus error
