@@ -23,19 +23,19 @@ def create_graph(NN, topology="erdos", p_er=0.5):
     Adj = nx.adjacency_matrix(G).toarray()
 
     # Metropolis-Hastings weights
-    W = np.zeros((NN, NN))
+    A = np.zeros((NN, NN))
     for i in range(NN):
         for j in range(NN):
             if Adj[i, j] == 1:
-                W[i, j] = 1 / (1 + max(np.sum(Adj[i]), np.sum(Adj[j])))
-        W[i, i] = 1 - np.sum(W[i])
-
-    return Adj, W
+                A[i, j] = 1 / (1 + max(np.sum(Adj[i]), np.sum(Adj[j])))
+        A[i, i] = 1 - np.sum(A[i])
+    # A is double stochastic
+    return Adj, A  
 
 def quadratic_cost_fcn(QQ, rr):
     def cost_fcn(zz):
-        val = 0.5 * np.sum(QQ * zz**2, axis=-1) + np.sum(rr * zz, axis=-1)
-        grad = np.array(QQ * zz + rr)
+        val = 0.5 * np.sum(zz.T @ QQ @ zz, axis=-1) + np.sum(rr.T @ zz, axis=-1)
+        grad = np.array(QQ @ zz + rr)
         return val, grad
     return cost_fcn
 
@@ -57,28 +57,46 @@ def localization_cost_fcn(d_i_T, p_i):
         return cost_i, grad_i
     return cost_fcn
 
-def gradient_tracking(A, z, cost_fcn, alpha, maxIters):
+def gradient_tracking(A, z, cost_fcn, alpha, eps, maxIters):
+
+    # A is the adjacency matrix of the graph
+    # z is the initialized state of the agents
+    # cost_fcn is a list of cost functions for each agent
+    # alpha is the step size for the gradient descent
+    # eps is the convergence threshold
+    # maxIters is the maximum number of iterations for the algorithm
+
     NN = A.shape[0]
 
-    cost_distributed = np.zeros(maxIters)
-    s = np.zeros_like(z)
+    cost_distributed = np.zeros(maxIters)   # Allocate cost for all iterations
+    s = np.zeros_like(z)                    # Allocate s for all iterations 
+    gradient_norms = np.zeros(maxIters)     # Allocate gradient norms for all iterations
     
     for i in range(NN):
-        _, s[0, i] = cost_fcn[i](z[0, i])
+        _, s[0, i] = cost_fcn[i](z[0, i])   # Initialize s with the gradient of the cost function at z[0]
 
     for k in range(maxIters - 1):
         z[k + 1] = A @ z[k] - alpha * s[k]
         s[k + 1] = A @ s[k]
+        gradient_sum = np.zeros_like(z[0, 0])  # Initialize gradient sum for the current iteration
         for i in range(NN):
             _, grad_new = cost_fcn[i](z[k + 1, i])
             _, grad_old = cost_fcn[i](z[k, i])
-
             s[k + 1, i] += grad_new - grad_old
             cost_distributed[k] += cost_fcn[i](z[k, i])[0]
+            gradient_sum += grad_new
+    
+        # Compute the norm of the sum of the local gradients
+        gradient_norms[k + 1] = np.linalg.norm(gradient_sum)
+        # Check for convergence
+        if gradient_norms[k + 1] < eps:
+            print(f"Converged at iteration {k + 1}")
+            break
 
+    # Compute the cost for the last iteration with the last z value
     cost_distributed[-1] = np.sum([cost_fcn[i](z[-1, i])[0] for i in range(NN)])
 
-    return cost_distributed, z
+    return cost_distributed, gradient_norms, z
 
 def simulate_localization(positions, targets, estimates):
     iterations, N, _ = estimates.shape
