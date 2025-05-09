@@ -34,7 +34,7 @@ def create_graph(NN, topology="erdos", p_er=0.5):
 
 def quadratic_cost_fcn(QQ, rr):
     def cost_fcn(zz):
-        val = 0.5 * np.sum(zz.T @ QQ @ zz, axis=-1) + np.sum(rr.T @ zz, axis=-1)
+        val = 0.5 * (zz.T @ QQ @ zz) + rr.T @ zz
         grad = np.array(QQ @ zz + rr)
         return val, grad
     return cost_fcn
