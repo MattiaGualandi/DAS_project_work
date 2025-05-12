@@ -1,62 +1,91 @@
 import numpy as np
 import networkx as nx
 import matplotlib.pyplot as plt
-from utils import create_graph, gradient_tracking, localization_cost_fcn, simulate_localization
+from utils import create_graph, gradient_tracking, localization_cost_fcn, simulate_localization, create_distance_matrix
 
 np.random.seed(0)
 
-# Generate robot location
-NN = 40
-TT = 3
-low = 0
-high = 1
-d = 2
-maxIters = 1000
-alpha = 0.01
-Adj, A = create_graph(NN, p_er=0.5)
+# Parameters
+NN = 21         # Number of agents
+TT = 3          # Number of targets
+d = 2           # Dimension of the problem
+eps = 1e-20     # Tolerance for convergence
+maxIters = 1000 # Maximum number of iterations
+alpha = 0.01    # Step size
 
-# robot_location = np.random.randint(low, high, size=(NN, d))
-# target_location = np.random.randint(low, high, size=(TT, d))
-robot_location = np.random.uniform(low, high, size=(NN, d))
-target_location = np.random.uniform(low, high, size=(TT, d))
+# Generate random agents' and tarets' locations
+robot_location = np.random.uniform(size=(NN, d))
+target_location = np.random.uniform(size=(TT, d))
 
-# print("Robot Location:")
-# print(robot_location)   
-# print("Target Location:")
-# print(target_location)
-
-noisy_distance_matrix = np.zeros((NN, TT))
-distance_matrix = np.zeros((NN, TT))
-for i in range(NN):
-    for j in range(TT):
-        distance_matrix[i, j] = np.linalg.norm(robot_location[i] - target_location[j])
-
+# Create distance matrix
+# Parameters for measurements noise 
 mu = 0     # mean of noise
 sigma = 0.01  # standard deviation of noise
 
-noise = np.random.normal(loc=mu, scale=sigma, size=(NN, TT))
+# Create distance matrix with and without noise
+noisy_distance_matrix, distance_matrix = create_distance_matrix(robot_location, target_location, mu, sigma)
 
-noisy_distance_matrix = distance_matrix + noise
-
+# Create localization cost functions for each agent
 loc_cost_fcns = [localization_cost_fcn(noisy_distance_matrix[i], robot_location[i]) for i in range(NN)]
-# print("Distance Matrix:")
-# print(distance_matrix)
-# print("Noisy Distance Matrix:")
-# print(noisy_distance_matrix)
-# quit()
 
-z = np.zeros((maxIters, NN, TT*d))
-#z = np.random.rand(maxIters, NN, TT*d)
-
+# Find the optimal solution for performance comparison
 cost_opt = np.sum([localization_cost_fcn(distance_matrix[i], robot_location[i])(target_location)[0] for i in range(NN)])
+z_opt = target_location
 
-results_cost, results_consensus = gradient_tracking(A, z, loc_cost_fcns, alpha, maxIters)
-print("Results Cost Average:")
-print(np.sum(results_cost[-1])) 
-print("Results Consensus Average")
-print(np.mean(results_consensus[-1], axis=0).reshape(TT, d))
+# Create graphs and run Gradient Tracking for each topology
+graph_types = ['erdos', 'cycle', 'path', 'star']
 
-simulate_localization(robot_location, target_location, z)
+results_cost = {}
+results_consensus_error = {}
+results_gradient = {}
+results_z = {}
+
+for topology in graph_types:
+    print(f"Running Gradient Tracking on {topology} graph...")
+
+    #z = np.zeros((maxIters, NN, TT*d))          # Allocate z for all iterations and set initial value to zero
+    z = np.random.rand(maxIters, NN, TT*d)
+    cost_distributed = np.zeros(maxIters)       # Allocate cost for all iterations
+
+    Adj, A = create_graph(NN, topology)         # Create the graph and adjacency matrix
+
+    # Run Gradient Tracking
+    cost_history, gradient_history, z = gradient_tracking(A, z, loc_cost_fcns, alpha, eps, maxIters)
+
+    #Compute and save relevant metrics
+    results_cost[topology] = cost_history
+    results_gradient[topology] = gradient_history
+    z_avg = np.mean(z, axis=1)
+    results_consensus_error[topology] = np.linalg.norm(z - z_avg[:, None, :], axis=2)
+    results_z[topology] = z
+
+for topo in graph_types:
+    print(f"Plotting results for {topo} topology...")
+
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+    fig.suptitle(f"Results for {topo} Topology", fontsize=16)
+
+    # Plot the evolution of the cost
+    axes[0].plot(results_cost[topo], label="Distributed Cost")
+    axes[0].axhline(y=cost_opt, color='r', linestyle='--', label="Centralized Optimal Cost")
+    axes[0].set_title("Cost Evolution")
+    axes[0].set_xlabel("Iterations")
+    axes[0].set_ylabel("Cost (log scale)")
+    axes[0].legend()
+    axes[0].grid(True)
+
+    # Plot the evolution of the gradient norm
+    axes[1].semilogy(results_gradient[topo], label="Gradient Norm")
+    axes[1].set_title("Gradient Norm Evolution")
+    axes[1].set_xlabel("Iterations")
+    axes[1].set_ylabel("Gradient Norm (log scale)")
+    axes[1].legend()
+    axes[1].grid(True)
+
+    plt.tight_layout(rect=[0, 0, 1, 0.95])  # Adjust layout to fit the title
+    plt.show()
+
+    simulate_localization(robot_location, target_location, results_z[topo])
 
 
 

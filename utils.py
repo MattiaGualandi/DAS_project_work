@@ -30,7 +30,22 @@ def create_graph(NN, topology="erdos", p_er=0.5):
                 A[i, j] = 1 / (1 + max(np.sum(Adj[i]), np.sum(Adj[j])))
         A[i, i] = 1 - np.sum(A[i])
     # A is double stochastic
-    return Adj, A  
+    return Adj, A 
+
+def create_distance_matrix(robot_location, target_location, mu, sigma):
+    NN, _ = robot_location.shape
+    TT, _ = target_location.shape
+    noisy_distance_matrix = np.zeros((NN, TT))
+    distance_matrix = np.zeros((NN, TT))
+    for i in range(NN):
+        for j in range(TT):
+            distance_matrix[i, j] = np.linalg.norm(robot_location[i] - target_location[j])
+
+    noise = np.random.normal(loc=mu, scale=sigma, size=(NN, TT))
+
+    noisy_distance_matrix = distance_matrix + noise 
+
+    return noisy_distance_matrix, distance_matrix
 
 def quadratic_cost_fcn(QQ, rr):
     def cost_fcn(zz):
