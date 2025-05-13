@@ -29,7 +29,7 @@ Quad_cost_fcns = [quadratic_cost_fcn(Q[i], r[i]) for i in range(NN)]
 # Find the optimal solution for performance comparison
 Qcentr = np.sum(Q, axis=0)
 rcentr = np.sum(r, axis=0)
-z_opt = np.linalg.solve(Qcentr, -rcentr)  # Centralized optimal solution
+z_opt = -np.linalg.solve(Qcentr, rcentr)  # Centralized optimal solution
 cost_opt = np.sum(quadratic_cost_fcn(Qcentr, rcentr)(z_opt)[0])
 
 # Create graphs and run Gradient Tracking for each topology
@@ -43,6 +43,7 @@ for topology in graph_types:
     print(f"Running Gradient Tracking on {topology} graph...")
 
     z = np.zeros((maxIters, NN, d))             # Allocate z for all iterations and set initial value to zero
+    z[0] = np.random.rand(NN, d)                # Random initial value for z
     cost_distributed = np.zeros(maxIters)       # Allocate cost for all iterations
 
     Adj, A = create_graph(NN, topology)         # Create the graph and adjacency matrix
@@ -56,44 +57,6 @@ for topology in graph_types:
     z_avg = np.mean(z, axis=1)
     results_consensus_error[topology] = np.linalg.norm(z - z_avg[:, None, :], axis=2)
     results_z[topology] = z
-
-
-# # Plotting cost and average consensus error
-# fig, axes = plt.subplots(1, 2, figsize=(12, 5))
-
-
-# for topo in graph_types:
-#     axes[0].semilogy(results_cost[topo], label=topo)
-# axes[0].set_title("Cost Convergence vs Centralized Optimum")
-# axes[0].set_xlabel("Iterations")
-# axes[0].set_ylabel("Cost Error")
-# axes[0].legend()
-# axes[0].grid(True)
-
-# for topo in graph_types:
-#     avg_consensus_error = np.mean(results_consensus[topo], axis=1)
-#     axes[1].semilogy(avg_consensus_error, label=topo)
-# axes[1].set_title("Average Consensus Error")
-# axes[1].set_xlabel("Iterations")
-# axes[1].set_ylabel("||z_i - z_avg||")
-# axes[1].legend()
-# axes[1].grid(True)
-
-# plt.tight_layout()
-# plt.show()
-
-# # Plot each agent's consensus error for each graph type
-# for topo in graph_types:
-#     fig, ax = plt.subplots(figsize=(10, 5))
-#     for i in range(NN):
-#         ax.semilogy(results_consensus[topo][:, i], label=f"Agent {i}")
-#     ax.set_title(f"Consensus Error per Agent ({topo} graph)")
-#     ax.set_xlabel("Iterations")
-#     ax.set_ylabel("||z_i - z_avg||")
-#     ax.grid(True)
-#     ax.legend()
-#     plt.tight_layout()
-#     plt.show()
 
 # Plotting for each topology
 for topo in graph_types:

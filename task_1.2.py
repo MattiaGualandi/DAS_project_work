@@ -13,7 +13,7 @@ eps = 1e-20     # Tolerance for convergence
 maxIters = 1000 # Maximum number of iterations
 alpha = 0.01    # Step size
 
-# Generate random agents' and tarets' locations
+# Generate random agents' and targets' locations
 robot_location = np.random.uniform(size=(NN, d))
 target_location = np.random.uniform(size=(TT, d))
 
