@@ -49,27 +49,28 @@ def create_distance_matrix(robot_location, target_location, mu, sigma):
 
 def quadratic_cost_fcn(QQ, rr):
     def cost_fcn(zz):
-        val = 0.5 * (zz.T @ QQ @ zz) + rr.T @ zz
-        grad = np.array(QQ @ zz + rr)
+        zQz = np.einsum('ni,nij,nj->n', zz, QQ, zz)
+        rz = np.einsum('ni,ni->n', rr, zz)
+        val = 0.5 * zQz + rz
+
+        grad = np.einsum('nij,nj->ni', QQ, zz) + rr
         return val, grad
     return cost_fcn
 
-def localization_cost_fcn(d_i_T, p_i):
+def localization_cost_fcn(d_T, p):
     def cost_fcn(zz):
-        d = p_i.shape[0]
-        TT = d_i_T.shape[0]
-        zz = zz.reshape(TT, d)
-        TT = d_i_T.shape[0]
-        cost_i = 0.0
-        grad_i = np.zeros_like(zz)
+        NN, d = p.shape
+        NN, TT = d_T.shape
+        zz = zz.reshape(zz.shape[0], TT, d)
+        cost = 0.0
+        grad = np.zeros((NN, TT, d))
 
         for j in range(TT):
-            #print(d_i_T.shape, p_i.shape, zz.shape)
-            residual = d_i_T[j]**2 - np.linalg.norm(zz[j] - p_i)**2
-            cost_i += residual**2
-            grad_i[j] = -4 * residual * (zz[j] - p_i)
-        grad_i = grad_i.flatten()
-        return cost_i, grad_i
+            residual = d_T[:,j]**2 - np.linalg.norm(zz[:, j] - p, axis=1)**2
+            cost += residual**2
+            grad[:, j] = -4 * residual.reshape(-1, 1) * (zz[:, j] - p)
+        grad = grad.reshape(NN, TT*d)
+        return cost, grad
     return cost_fcn
 
 def gradient_tracking(A, z, cost_fcn, alpha, eps, maxIters):
@@ -87,20 +88,20 @@ def gradient_tracking(A, z, cost_fcn, alpha, eps, maxIters):
     s = np.zeros_like(z)                    # Allocate s for all iterations 
     gradient_norms = np.zeros(maxIters)     # Allocate gradient norms for all iterations
     
-    for i in range(NN):
-        _, s[0, i] = cost_fcn[i](z[0, i])   # Initialize s with the gradient of the cost function at z[0]
+    # for i in range(NN):
+    _, s[0] = cost_fcn(z[0])   # Initialize s with the gradient of the cost function at z[0]
 
     for k in range(maxIters - 1):
         z[k + 1] = A @ z[k] - alpha * s[k]
         s[k + 1] = A @ s[k]
         gradient_sum = np.zeros_like(z[0, 0])  # Initialize gradient sum for the current iteration
-        for i in range(NN):
-            _, grad_new = cost_fcn[i](z[k + 1, i])
-            _, grad_old = cost_fcn[i](z[k, i])
-            s[k + 1, i] += grad_new - grad_old
-            cost_distributed[k] += cost_fcn[i](z[k, i])[0]
-            gradient_sum += grad_new
-    
+        #for i in range(NN):
+        _, grad_new = cost_fcn(z[k + 1])
+        _, grad_old = cost_fcn(z[k])
+        s[k + 1] += grad_new - grad_old
+        cost_distributed[k] = np.sum(cost_fcn(z[k])[0])
+        gradient_sum = np.sum(grad_new, axis= 1)
+
         # Compute the norm of the sum of the local gradients
         gradient_norms[k + 1] = np.linalg.norm(gradient_sum)
         # Check for convergence
@@ -109,7 +110,7 @@ def gradient_tracking(A, z, cost_fcn, alpha, eps, maxIters):
             break
 
     # Compute the cost for the last iteration with the last z value
-    cost_distributed[-1] = np.sum([cost_fcn[i](z[-1, i])[0] for i in range(NN)])
+    cost_distributed[-1] = np.sum(cost_fcn(z[-1])[0])
 
     return cost_distributed, gradient_norms, z
 
@@ -182,6 +183,71 @@ def aggregative_tracking(A, z, cost_fcns , phis, alpha, eps, maxIters):
             break
 
     # Compute the cost for the last iteration with the last z value
-    cost_distributed[-1] = np.sum([cost_fcn[i](z[-1, i], z[-1])[0] for i in range(NN)])
+    cost_distributed[-1] = np.sum(cost_fcns(z[-1], s[-1])[0])
 
-    return cost_distributed, gradient_norms, z
+    return cost_distributed, gradient_norms, z, s
+
+def animation_with_barycenters(XX, NN, n_x, horizon, Adj, ax, targets, sigma_hist, wait_time=0.05):
+    axes_lim = (np.min(XX) - 1, np.max(XX) + 1)
+
+    for tt in range(len(horizon)):
+        # # Plot 2D trajectories
+        # ax.plot(
+        #     XX[:, 0:n_x*NN:n_x],
+        #     XX[:, 1:n_x*NN:n_x],
+        #     color="tab:gray",
+        #     linestyle="dashed",
+        #     alpha=0.5,
+        # )
+
+        xx_tt = XX[tt].reshape((NN, n_x))  # current positions
+
+        # Plot targets
+        ax.plot(targets[:, 0], targets[:, 1], 'ks', label='Targets')
+
+        # Plot distributed barycenter estimates (one per agent)
+        sigma_tt = sigma_hist[tt]  # shape (NN, 2)
+        ax.plot(sigma_tt[:, 0], sigma_tt[:, 1], 'cx', label='Distributed σ_i')
+
+        # Plot centralized barycenter
+        bary_center = np.mean(xx_tt, axis=0)
+        ax.plot(bary_center[0], bary_center[1], 'bo', markersize=10, label='Centralized Barycenter')
+
+        # Plot agents and communication edges
+        for ii in range(NN):
+            p_i = xx_tt[ii]
+
+            ax.plot(
+                p_i[0],
+                p_i[1],
+                marker="o",
+                markersize=15,
+                fillstyle="full",
+                color="tab:red",
+            )
+
+            for jj in range(NN):
+                if Adj[ii, jj] and jj > ii:
+                    p_j = xx_tt[jj]
+                    ax.plot(
+                        [p_i[0], p_j[0]],
+                        [p_i[1], p_j[1]],
+                        linewidth=1,
+                        color="steelblue",
+                        linestyle="solid",
+                    )
+
+        ax.set_xlim(axes_lim)
+        ax.set_ylim(axes_lim)
+        ax.axis("equal")
+        ax.set_xlabel("first component")
+        ax.set_ylabel("second component")
+        ax.set_title(f"Simulation time = {horizon[tt]:.2f} s")
+        ax.legend()
+
+        if tt == 0:
+            ax.legend()
+
+        plt.show(block=False)
+        plt.pause(wait_time)
+        ax.cla()

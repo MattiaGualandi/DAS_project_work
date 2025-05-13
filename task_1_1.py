@@ -24,12 +24,12 @@ for i in range(NN):
     r = np.random.normal(0,1,size=(NN, d))        # Linear cost vector
 
 # Create cost functions for each agent
-Quad_cost_fcns = [quadratic_cost_fcn(Q[i], r[i]) for i in range(NN)]
+quad_cost_fcns = quadratic_cost_fcn(Q, r)  # Vectorized cost function for all agents
 
 # Find the optimal solution for performance comparison
-Qcentr = np.sum(Q, axis=0)
-rcentr = np.sum(r, axis=0)
-z_opt = -np.linalg.solve(Qcentr, rcentr)  # Centralized optimal solution
+Qcentr = np.sum(Q, axis=0).reshape(1, d, d)  # Centralized Q matrix
+rcentr = np.sum(r, axis=0).reshape(1, d)  # Reshape rcentr to be a column vector
+z_opt = -np.linalg.solve(Qcentr, rcentr).reshape(1, d)  # Centralized optimal solution
 cost_opt = np.sum(quadratic_cost_fcn(Qcentr, rcentr)(z_opt)[0])
 
 # Create graphs and run Gradient Tracking for each topology
@@ -49,7 +49,7 @@ for topology in graph_types:
     Adj, A = create_graph(NN, topology)         # Create the graph and adjacency matrix
 
     # Run Gradient Tracking
-    cost_distributed, cost_gradient, z = gradient_tracking(A, z, Quad_cost_fcns, alpha, eps, maxIters)
+    cost_distributed, cost_gradient, z = gradient_tracking(A, z, quad_cost_fcns, alpha, eps, maxIters)
 
     #Compute and save relevant metrics
     results_cost[topology] = cost_distributed
@@ -86,7 +86,7 @@ for topo in graph_types:
     for component in range(d):  # Iterate over each dimension of z
         for i in range(NN):  # Iterate over each agent
             axes[1, 0].plot(results_z[topo][:, i, component], label=f"Agent {i}, Component {component}" if i == 0 else "")
-        axes[1, 0].axhline(y=z_opt[component], color='r', linestyle='--', label=f"z_opt[{component}]" if i == NN - 1 else "")
+        axes[1, 0].axhline(y=z_opt[:,component], color='r', linestyle='--', label=f"z_opt[{component}]" if i == NN - 1 else "")
     axes[1, 0].set_title("Evolution of z Components")
     axes[1, 0].set_xlabel("Iterations")
     axes[1, 0].set_ylabel("z Value")

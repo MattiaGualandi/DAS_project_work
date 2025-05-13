@@ -26,10 +26,10 @@ sigma = 0.01  # standard deviation of noise
 noisy_distance_matrix, distance_matrix = create_distance_matrix(robot_location, target_location, mu, sigma)
 
 # Create localization cost functions for each agent
-loc_cost_fcns = [localization_cost_fcn(noisy_distance_matrix[i], robot_location[i]) for i in range(NN)]
+loc_cost_fcns = localization_cost_fcn(noisy_distance_matrix, robot_location)  # Vectorized cost function for all agents
 
 # Find the optimal solution for performance comparison
-cost_opt = np.sum([localization_cost_fcn(distance_matrix[i], robot_location[i])(target_location)[0] for i in range(NN)])
+cost_opt = np.sum(localization_cost_fcn(distance_matrix, robot_location)(target_location.reshape(1, TT, d))[0])
 z_opt = target_location
 
 # Create graphs and run Gradient Tracking for each topology
@@ -43,8 +43,8 @@ results_z = {}
 for topology in graph_types:
     print(f"Running Gradient Tracking on {topology} graph...")
 
-    #z = np.zeros((maxIters, NN, TT*d))          # Allocate z for all iterations and set initial value to zero
-    z = np.random.rand(maxIters, NN, TT*d)
+    z = np.zeros((maxIters, NN, TT*d))          # Allocate z for all iterations and set initial value to zero
+    z[0] = np.random.rand(NN, TT*d)             # Random initialization of z
     cost_distributed = np.zeros(maxIters)       # Allocate cost for all iterations
 
     Adj, A = create_graph(NN, topology)         # Create the graph and adjacency matrix
@@ -86,8 +86,3 @@ for topo in graph_types:
     plt.show()
 
     simulate_localization(robot_location, target_location, results_z[topo])
-
-
-
-
-
