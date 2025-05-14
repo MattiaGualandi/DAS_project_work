@@ -11,7 +11,7 @@ np.random.seed(0)
 # Parameters
 NN = 10             # Number of agents
 d = 2               # Dimension of the problem
-eps = 1e-20          # Tolerance for convergence
+eps = 1e-5          # Tolerance for convergence
 maxIters = 750     # Maximum number of iterations
 alpha = 0.05        # Step size
 
@@ -27,10 +27,10 @@ for i in range(NN):
 quad_cost_fcns = quadratic_cost_fcn(Q, r)  # Vectorized cost function for all agents
 
 # Find the optimal solution for performance comparison
-Qcentr = np.sum(Q, axis=0).reshape(1, d, d)  # Centralized Q matrix
-rcentr = np.sum(r, axis=0).reshape(1, d)  # Reshape rcentr to be a column vector
+Qcentr = np.sum(Q, axis=0)  # Centralized Q matrix
+rcentr = np.sum(r, axis=0)  # Reshape rcentr to be a column vector
 z_opt = -np.linalg.solve(Qcentr, rcentr).reshape(1, d)  # Centralized optimal solution
-cost_opt = np.sum(quadratic_cost_fcn(Qcentr, rcentr)(z_opt)[0])
+cost_opt = quadratic_cost_fcn(Qcentr.reshape(1, d, d), rcentr.reshape(1, d))(z_opt)[0]
 
 # Create graphs and run Gradient Tracking for each topology
 graph_types = ['erdos', 'cycle', 'path', 'star']

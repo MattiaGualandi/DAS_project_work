@@ -100,13 +100,16 @@ def gradient_tracking(A, z, cost_fcn, alpha, eps, maxIters):
         _, grad_old = cost_fcn(z[k])
         s[k + 1] += grad_new - grad_old
         cost_distributed[k] = np.sum(cost_fcn(z[k])[0])
-        gradient_sum = np.sum(grad_new, axis= 1)
+        gradient_sum = np.sum(grad_new)
 
         # Compute the norm of the sum of the local gradients
         gradient_norms[k + 1] = np.linalg.norm(gradient_sum)
         # Check for convergence
         if gradient_norms[k + 1] < eps:
             print(f"Converged at iteration {k + 1}")
+            cost_distributed = cost_distributed[:k + 2]  # Trim the cost array to the number of iterations
+            gradient_norms = gradient_norms[:k + 2]
+            z = z[:k + 2]
             break
 
     # Compute the cost for the last iteration with the last z value
