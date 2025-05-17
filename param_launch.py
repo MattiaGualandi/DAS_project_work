@@ -1,4 +1,3 @@
-
 from launch import LaunchDescription
 from launch_ros.actions import Node
 import networkx as nx
@@ -31,16 +30,19 @@ def create_graph(NN, topology="erdos", p_er=0.5):
     # A is double stochastic
     return Adj, A, [list(G.neighbors(i)) for i in range(NN)]
 
-N = 4
-#d = 2
-G = nx.erdos_renyi_graph(N, 0.7)
-A, Adj, neigh = create_graph(N, topology="erdos", p_er=0.7)
-x = np.random.randint(low=0, high=10, size=N)
+N = 5
+d = 2
+A, Adj, neigh = create_graph(N, topology="path", p_er=0.5)
+# x = np.random.randint(low=0, high=100, size=N)
+x = np.random.randint(low=0, high=100, size=(N, d))
+
 
 
 def generate_launch_description():
 
     node_list = []
+
+    # Launch agents
     for i in range(N):
         node_list.append(
             Node(
@@ -51,11 +53,27 @@ def generate_launch_description():
                     "id": i,
                     "neighbors": neigh[i],
                     "adj_matrix": [float(Adj[i, j]) for j in range(N)],
-                    "target_location": int(np.random.randint(N)),
-                    "xzero": int(x[i])
+                    "target_location":[int(np.random.randint(low=0, high=10)) for _ in range(d)],
+                    "xzero": [int(x[i][j]) for j in range(d)],
                 }],
                 output="screen",
-                prefix=f'xterm -title "agent_{i}" -hold -e',
+                prefix=f'xterm -fa "Monospace" -fs 10 -title "agent_{i}" -hold -e',
+
+                #prefix=f'xterm -title "agent_{i}" -hold -e',
             )
         )
+    # node_list.append(
+    #     Node(
+    #         package="distributed_algs",          # same package as agents
+    #         executable="visualizer",
+    #         name="visualizer",
+    #         parameters=[
+    #             {"num_agents": int(N),               # pass agent count
+    #             "axes_limit": float(100.0)},           # plot limits ±100
+    #         ],
+    #         # a plain node (no xterm) opens the Matplotlib window by itself
+    #         output="screen",
+    #     )
+    # )
+
     return LaunchDescription(node_list)
