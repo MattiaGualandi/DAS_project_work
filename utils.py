@@ -1,9 +1,9 @@
-# Functions Task 1
-
 import numpy as np
 import networkx as nx
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
+
+# Functions Task 1.1
 
 def create_graph(NN, topology="erdos", p_er=0.5):
     if topology == "erdos":
@@ -32,21 +32,6 @@ def create_graph(NN, topology="erdos", p_er=0.5):
     # A is double stochastic
     return Adj, A 
 
-def create_distance_matrix(robot_location, target_location, mu, sigma):
-    NN, _ = robot_location.shape
-    TT, _ = target_location.shape
-    noisy_distance_matrix = np.zeros((NN, TT))
-    distance_matrix = np.zeros((NN, TT))
-    for i in range(NN):
-        for j in range(TT):
-            distance_matrix[i, j] = np.linalg.norm(robot_location[i] - target_location[j])
-
-    noise = np.random.normal(loc=mu, scale=sigma, size=(NN, TT))
-
-    noisy_distance_matrix = distance_matrix + noise 
-
-    return noisy_distance_matrix, distance_matrix
-
 def quadratic_cost_fcn(QQ, rr):
     def cost_fcn(zz):
         zQz = np.einsum('ni,nij,nj->n', zz, QQ, zz)
@@ -56,6 +41,60 @@ def quadratic_cost_fcn(QQ, rr):
         grad = np.einsum('nij,nj->ni', QQ, zz) + rr
         return val, grad
     return cost_fcn
+
+def gradient_tracking(A, z, cost_fcns, alpha, eps, maxIters):
+
+    # A is the adjacency matrix of the graph
+    # z is the initialized state of the agents
+    # cost_fcn is a list of cost functions for each agent
+    # alpha is the step size for the gradient descent
+    # eps is the convergence threshold
+    # maxIters is the maximum number of iterations for the algorithm
+
+    NN = A.shape[0]
+
+    cost_distributed = np.zeros(maxIters)       # Allocate cost for all iterations
+    s = np.zeros_like(z)                        # Allocate s for all iterations 
+    gradient_norms = np.zeros(maxIters)         # Allocate gradient norms for all iterations
+    costs, s[0] = cost_fcns(z[0])               # Initialize s and cost for the first iteration
+    cost_distributed[0] = np.sum(costs)         # Cost as the sum of the local costs
+    for k in range(maxIters - 1):
+        # Update z 
+        z[k + 1] = A @ z[k] - alpha * s[k]
+        # Update s
+        costs, grad_new = cost_fcns(z[k + 1])
+        _, grad_old = cost_fcns(z[k])
+        s[k + 1] = A @ s[k] + grad_new - grad_old
+        # Compute values to plot
+        cost_distributed[k+1] = np.sum(costs)                   # Cost as the sum of the local costs
+        gradient_sum = np.sum(grad_new)                         # Gradient for the current iteration
+        gradient_norms[k + 1] = np.linalg.norm(gradient_sum)    # Norm of the sum of the local gradients
+        # Check for convergence
+        if gradient_norms[k + 1] < eps:
+            print(f"Converged at iteration {k + 1}")
+            cost_distributed = cost_distributed[:k + 2]  # Trim the cost array to the number of iterations
+            gradient_norms = gradient_norms[:k + 2]
+            z = z[:k + 2]
+            break
+    return cost_distributed, gradient_norms, z
+
+# Functions Task 1.2
+
+def create_distance_matrix(robot_location, target_location, mu, sigma):
+    NN, _ = robot_location.shape
+    TT, _ = target_location.shape
+    noisy_distance_matrix = np.zeros((NN, TT))
+    distance_matrix = np.zeros((NN, TT))
+    for i in range(NN):
+        for j in range(TT):
+            distance_matrix[i, j] = np.linalg.norm(robot_location[i] - target_location[j])
+
+    # Add noise to the distance matrix
+    noise = np.random.normal(loc=mu, scale=sigma, size=(NN, TT))
+
+    noisy_distance_matrix = distance_matrix + noise 
+
+    return noisy_distance_matrix, distance_matrix
 
 def localization_cost_fcn(d_T, p):
     def cost_fcn(zz):
@@ -72,50 +111,6 @@ def localization_cost_fcn(d_T, p):
         grad = grad.reshape(NN, TT*d)
         return cost, grad
     return cost_fcn
-
-def gradient_tracking(A, z, cost_fcn, alpha, eps, maxIters):
-
-    # A is the adjacency matrix of the graph
-    # z is the initialized state of the agents
-    # cost_fcn is a list of cost functions for each agent
-    # alpha is the step size for the gradient descent
-    # eps is the convergence threshold
-    # maxIters is the maximum number of iterations for the algorithm
-
-    NN = A.shape[0]
-
-    cost_distributed = np.zeros(maxIters)   # Allocate cost for all iterations
-    s = np.zeros_like(z)                    # Allocate s for all iterations 
-    gradient_norms = np.zeros(maxIters)     # Allocate gradient norms for all iterations
-    
-    # for i in range(NN):
-    _, s[0] = cost_fcn(z[0])   # Initialize s with the gradient of the cost function at z[0]
-
-    for k in range(maxIters - 1):
-        z[k + 1] = A @ z[k] - alpha * s[k]
-        s[k + 1] = A @ s[k]
-        gradient_sum = np.zeros_like(z[0, 0])  # Initialize gradient sum for the current iteration
-        #for i in range(NN):
-        _, grad_new = cost_fcn(z[k + 1])
-        _, grad_old = cost_fcn(z[k])
-        s[k + 1] += grad_new - grad_old
-        cost_distributed[k] = np.sum(cost_fcn(z[k])[0])
-        gradient_sum = np.sum(grad_new)
-
-        # Compute the norm of the sum of the local gradients
-        gradient_norms[k + 1] = np.linalg.norm(gradient_sum)
-        # Check for convergence
-        if gradient_norms[k + 1] < eps:
-            print(f"Converged at iteration {k + 1}")
-            cost_distributed = cost_distributed[:k + 2]  # Trim the cost array to the number of iterations
-            gradient_norms = gradient_norms[:k + 2]
-            z = z[:k + 2]
-            break
-
-    # Compute the cost for the last iteration with the last z value
-    cost_distributed[-1] = np.sum(cost_fcn(z[-1])[0])
-
-    return cost_distributed, gradient_norms, z
 
 def simulate_localization(positions, targets, estimates):
     iterations, N, _ = estimates.shape
@@ -145,6 +140,8 @@ def simulate_localization(positions, targets, estimates):
     plt.grid(True)
     plt.show()
 
+# Functions Task 2.1
+
 def aggregative_cost_fcn(target_locations, gamma=0.5):
     def cost_fcn(zk, sigmas):
         vals = gamma * np.linalg.norm(zk - target_locations, axis=1)**2 + (1-gamma)* np.linalg.norm(zk - sigmas, axis=1)**2
@@ -160,34 +157,38 @@ def phi(z):
 
 def aggregative_tracking(A, z, cost_fcns , phis, alpha, eps, maxIters):
     NN = A.shape[0]
-    cost_distributed = np.zeros(maxIters)   # Allocate cost for all iterations
     s = np.zeros_like(z)                    # Allocate s for all iterations
-    v = np.zeros_like(z)                    # Allocate v for all iterations 
+    v = np.zeros_like(z)                    # Allocate v for all iterations
+    cost_distributed = np.zeros(maxIters)   # Allocate cost for all iterations
     gradient_norms = np.zeros(maxIters)     # Allocate gradient norms for all iterations
     
     s[0], _ = phis(z[0])                    # Initialize s with the contribution of z[0] to sigma estimate
-    _, _, v[0] = cost_fcns(z[0], s[0])      # Initialize v with the gradient respect to sigma of the cost function at z[0] and s[0]
+    cost, _, v[0] = cost_fcns(z[0], s[0])   # Initialize cost and v with the gradient respect to sigma of the cost function at z[0] and s[0]
+    cost_distributed[0] = np.sum(cost)      # Cost as the sum of the local costs
 
     for k in range(maxIters - 1):
-        z[k + 1] = z[k] - alpha * (cost_fcns(z[k], s[k])[1] + v[k]*phis(z[k])[1])
-        s[k + 1] = A @ s[k] + phis(z[k+1])[0] - phis(z[k])[0]
-        v[k + 1] = A @ v[k] + cost_fcns(z[k+1], s[k+1])[2] - cost_fcns(z[k], s[k])[2]
-        gradient_sum = np.zeros_like(z[0, 0])  # Initialize gradient sum for the current iteration
-        cost_distributed[k] = np.sum(cost_fcns(z[k], s[k])[0])
-        gradient_sum = np.sum(cost_fcns(z[k +1], s[k + 1])[1], axis=0)
-        # Compute the norm of the sum of the local gradients
-        gradient_norms[k + 1] = np.linalg.norm(gradient_sum)
-
-        ### Arrived here
-        
+        # Compute values for update
+        phi_old, _ = phis(z[k])
+        phi_new, phi_grad = phis(z[k + 1])
+        _, cost_grad_z_old, cost_grad_sigma_old = cost_fcns(z[k], s[k])
+        cost_new, cost_grad_z_new, cost_grad_sigma_new = cost_fcns(z[k + 1], s[k + 1])
+        # Update z, s and v
+        z[k + 1] = z[k] - alpha * (cost_grad_z_old + v[k]*phi_grad)
+        s[k + 1] = A @ s[k] + phi_new - phi_old
+        v[k + 1] = A @ v[k] + cost_grad_sigma_new - cost_grad_sigma_old
+        # Compute values to plot
+        cost_distributed[k + 1] = np.sum(cost_new)              # Cost as the sum of the local costs
+        gradient_sum = np.sum(cost_grad_z_new, axis=0)          # Gradient for the current iteration
+        gradient_norms[k + 1] = np.linalg.norm(gradient_sum)    # Norm of the sum of the local gradients
         # Check for convergence
         if gradient_norms[k + 1] < eps:
             print(f"Converged at iteration {k + 1}")
+            # Trim the arrays to the number of iterations
+            cost_distributed = cost_distributed[:k + 2]
+            gradient_norms = gradient_norms[:k + 2]
+            z = z[:k + 2]
+            s = s[:k + 2]
             break
-
-    # Compute the cost for the last iteration with the last z value
-    cost_distributed[-1] = np.sum(cost_fcns(z[-1], s[-1])[0])
-
     return cost_distributed, gradient_norms, z, s
 
 def animation_with_barycenters(XX, NN, n_x, horizon, Adj, ax, targets, sigma_hist, wait_time=0.05):
