@@ -30,7 +30,7 @@ def create_graph(NN, topology="erdos", p_er=0.5):
     # A is double stochastic
     return Adj, A, [list(G.neighbors(i)) for i in range(NN)]
 
-N = 5
+N = 10
 d = 2
 A, Adj, neigh = create_graph(N, topology="path", p_er=0.5)
 # x = np.random.randint(low=0, high=100, size=N)
@@ -46,7 +46,7 @@ def generate_launch_description():
     for i in range(N):
         node_list.append(
             Node(
-                package="distributed_algs",
+                package="task2",
                 namespace=f"agent_{i}",
                 executable="generic_agent",
                 parameters=[{
