@@ -13,6 +13,7 @@ setup(
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
         ('share/' + package_name, glob('launch_folder/param_launch.py')),
+        ("share/" + package_name, glob("resource/rviz_config.rviz")),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -23,7 +24,8 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
-            'generic_agent = task2.the_agent:main'
+            f"generic_agent = {package_name}.the_agent:main",
+            f"generic_visualizer = {package_name}.the_visualizer:main",
         ],
     },
 )
