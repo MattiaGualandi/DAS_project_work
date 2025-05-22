@@ -11,9 +11,9 @@ np.random.seed(0)
 # Parameters
 NN = 10             # Number of agents
 d = 2               # Dimension of the problem
-eps = 1e-5          # Tolerance for convergence
-maxIters = 750     # Maximum number of iterations
-alpha = 0.05        # Step size
+eps = 1e-7          # Tolerance for convergence
+maxIters = 5000     # Maximum number of iterations
+alpha = 0.01        # Step size
 
 # Generate random cost functions parameters
 # Generate random symmetric positive semi-definite matrices for Q

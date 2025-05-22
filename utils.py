@@ -2,6 +2,7 @@ import numpy as np
 import networkx as nx
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
+import math
 
 # Functions Task 1.1
 
@@ -56,8 +57,11 @@ def gradient_tracking(A, z, cost_fcns, alpha, eps, maxIters):
     cost_distributed = np.zeros(maxIters)       # Allocate cost for all iterations
     s = np.zeros_like(z)                        # Allocate s for all iterations 
     gradient_norms = np.zeros(maxIters)         # Allocate gradient norms for all iterations
+
     costs, s[0] = cost_fcns(z[0])               # Initialize s and cost for the first iteration
     cost_distributed[0] = np.sum(costs)         # Cost as the sum of the local costs
+    gradient_norms[0] = np.linalg.norm(np.sum(s[0]))  # Norm of the sum of the local gradients
+
     for k in range(maxIters - 1):
         # Update z 
         z[k + 1] = A @ z[k] - alpha * s[k]
@@ -163,8 +167,9 @@ def aggregative_tracking(A, z, cost_fcns , phis, alpha, eps, maxIters):
     gradient_norms = np.zeros(maxIters)     # Allocate gradient norms for all iterations
     
     s[0], _ = phis(z[0])                    # Initialize s with the contribution of z[0] to sigma estimate
-    cost, _, v[0] = cost_fcns(z[0], s[0])   # Initialize cost and v with the gradient respect to sigma of the cost function at z[0] and s[0]
+    cost, grad_z_0, v[0] = cost_fcns(z[0], s[0])   # Initialize cost and v with the gradient respect to sigma of the cost function at z[0] and s[0]
     cost_distributed[0] = np.sum(cost)      # Cost as the sum of the local costs
+    gradient_norms[0] = np.linalg.norm(np.sum(grad_z_0))  # Norm of the sum of the local gradients
 
     for k in range(maxIters - 1):
         # Compute values for update
@@ -190,6 +195,47 @@ def aggregative_tracking(A, z, cost_fcns , phis, alpha, eps, maxIters):
             s = s[:k + 2]
             break
     return cost_distributed, gradient_norms, z, s
+
+
+def simulate_aggregative(positions, targets, estimates):
+    """
+    Visualizes the evolution of agent positions, their estimates of the barycenter, 
+    and the true barycenter over time.
+    
+    Parameters:
+    - positions: (iterations, N, 2) array of agent positions over time.
+    - targets: (T, 2) array of fixed target positions (plotted but not used for dynamics).
+    - estimates: (iterations, N, 2) array of barycenter estimates by each agent over time.
+    """
+    iterations, N, _ = estimates.shape
+    _, _, d = positions.shape
+
+    fig, ax = plt.subplots(figsize=(8, 8))
+    ax.set_xlim(-1.1, 1.1)
+    ax.set_ylim(-1.1, 1.1)
+
+    # Initial plots
+    agents_plot, = ax.plot([], [], 'ro', label='Robots')
+    targets_plot, = ax.plot(targets[:, 0], targets[:, 1], 'ks', label='True Targets')
+    estimates_plot, = ax.plot([], [], 'bo', alpha=0.5, label='Est. Barycenters')
+    true_bary_plot, = ax.plot([], [], 'g*', markersize=12, label='True Barycenter')
+
+    def update(frame):
+        pos_frame = positions[frame]             # (N, 2)
+        est_frame = estimates[frame]             # (N, 2)
+        true_barycenter = pos_frame.mean(axis=0) # (2,)
+
+        agents_plot.set_data(pos_frame[:, 0], pos_frame[:, 1])
+        estimates_plot.set_data(est_frame[:, 0], est_frame[:, 1])
+        true_bary_plot.set_data(true_barycenter[0], true_barycenter[1])
+        ax.set_title(f"Iteration {frame}")
+        return agents_plot, estimates_plot, true_bary_plot
+
+    ani = FuncAnimation(fig, update, frames=range(0, iterations, 5), interval=50, blit=False)
+    ax.legend()
+    plt.grid(True)
+    plt.show()
+
 
 def animation_with_barycenters(XX, NN, n_x, horizon, Adj, ax, targets, sigma_hist, wait_time=0.05):
     axes_lim = (np.min(XX) - 1, np.max(XX) + 1)
@@ -230,16 +276,16 @@ def animation_with_barycenters(XX, NN, n_x, horizon, Adj, ax, targets, sigma_his
                 color="tab:red",
             )
 
-            for jj in range(NN):
-                if Adj[ii, jj] and jj > ii:
-                    p_j = xx_tt[jj]
-                    ax.plot(
-                        [p_i[0], p_j[0]],
-                        [p_i[1], p_j[1]],
-                        linewidth=1,
-                        color="steelblue",
-                        linestyle="solid",
-                    )
+            # for jj in range(NN):
+            #     if Adj[ii, jj] and jj > ii:
+            #         p_j = xx_tt[jj]
+            #         ax.plot(
+            #             [p_i[0], p_j[0]],
+            #             [p_i[1], p_j[1]],
+            #             linewidth=1,
+            #             color="steelblue",
+            #             linestyle="solid",
+            #         )
 
         ax.set_xlim(axes_lim)
         ax.set_ylim(axes_lim)
@@ -255,3 +301,11 @@ def animation_with_barycenters(XX, NN, n_x, horizon, Adj, ax, targets, sigma_his
         plt.show(block=False)
         plt.pause(wait_time)
         ax.cla()
+
+def generate_circle_points(center, radius, n_points):
+    cx, cy = center
+    return np.array([
+        (cx + radius * math.cos(2 * math.pi * i / n_points),
+         cy + radius * math.sin(2 * math.pi * i / n_points))
+        for i in range(n_points)
+    ])
