@@ -21,7 +21,7 @@ class TheAgent(Node):
         
         self.k = 0 # time-stamp parameter, alias, actual istant of time
         self.alpha = 0.001
-        self.max_iters = 1000
+        self.max_iters = 50
         
         print(f"Agent {self.agent_id} is ready")
         print(f"My neighbors are: {self.neighbors}")
@@ -107,10 +107,16 @@ class TheAgent(Node):
                     s_j_sum += self.neighbors_weights[j] * s_j
                     v_j_sum += self.neighbors_weights[j] * v_j
 
-                self.z_i = z_old - self.alpha * (self.compute_gradient(z_old, s_old)[0] + self.phi(z_old)[1]*v_old)
-                self.s_i = s_j_sum + self.phi(self.z_i)[0] - self.phi(z_old)[0]
-                self.v_i = v_j_sum + self.compute_gradient(self.z_i, self.s_i)[1] - self.compute_gradient(z_old, s_old)[1]
-                
+                grad_z_old, grad_s_old=self.compute_gradient(z_old, s_old)
+                phi_old, grad_phi_old=self.phi(z_old)
+
+                self.z_i = z_old - self.alpha * (grad_z_old + grad_phi_old*v_old)
+                phi_new, _=self.phi(self.z_i)
+                self.s_i = s_j_sum + phi_new - phi_old
+
+                grad_z_new, grad_s_new=self.compute_gradient(self.z_i, self.s_i)
+                self.v_i = v_j_sum + grad_s_new - grad_s_old
+
                 msg = MsgFloat()
 
                 msg.data = np.concatenate((

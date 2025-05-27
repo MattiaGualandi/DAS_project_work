@@ -25,7 +25,8 @@ setup(
     entry_points={
         'console_scripts': [
             f"generic_agent = {package_name}.the_agent:main",
-            f"generic_visualizer = {package_name}.the_visualizer:main",
+            #f"generic_visualizer = {package_name}.the_visualizer:main",
+            f"generic_reader = {package_name}.reader:main",
         ],
     },
 )

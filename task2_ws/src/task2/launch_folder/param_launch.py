@@ -71,23 +71,41 @@ def generate_launch_description():
         ################################################################################
         # Visualizer node
         #
-        node_list.append(
-            Node(
-                package=package,
-                namespace=f"agent_{i}",
-                executable="generic_visualizer",
-                parameters=[
-                    {
-                        "id":i,
-                        "color_agent": [1.0, 0.0, 0.0, 1.0],
-                        "color_target":[0.0, 0.0, 1.0, 1.0],
-                        "color_est_bar": [0.0, 1.0, 0.0, 1.0],
-                        #color_real_bar: [0.0, 0.0, 1.0, 1.0],
-                        "target_location":target_locations[i],
-                    }
-                ],
-            )
+        # node_list.append(
+        #     Node(
+        #         package=package,
+        #         namespace=f"agent_{i}",
+        #         executable="generic_visualizer",
+        #         parameters=[
+        #             {
+        #                 "id":i,
+        #                 "color_agent": [1.0, 0.0, 0.0, 1.0],
+        #                 "color_target":[0.0, 0.0, 1.0, 1.0],
+        #                 "color_est_bar": [0.0, 1.0, 0.0, 1.0],
+        #                 #color_real_bar: [0.0, 0.0, 1.0, 1.0],
+        #                 "target_location":target_locations[i],
+        #             }
+        #         ],
+        #     )
+        # )
+
+    ################################################################################
+    # Reader node
+    #
+    node_list.append(
+        Node(
+            package=package,
+            namespace="reader",
+            executable="generic_reader",
+            parameters=[
+                {
+                    "ids": [i for i in range(N)],
+                }
+            ],
+            output="screen",
+            prefix=f'xterm -fa "Monospace" -fs 10 -title "reader" -hold -e',
         )
+    )
 
     ################################################################################
     # RVIZ main node
@@ -95,12 +113,12 @@ def generate_launch_description():
     rviz_config_dir = get_package_share_directory(package)
     rviz_config_file = os.path.join(rviz_config_dir, "rviz_config.rviz")
 
-    node_list.append(
-        Node(
-            package="rviz2",
-            executable="rviz2",
-            arguments=["-d", rviz_config_file],
-        )
-    )
+    # node_list.append(
+    #     Node(
+    #         package="rviz2",
+    #         executable="rviz2",
+    #         arguments=["-d", rviz_config_file],
+    #     )
+    # )
 
     return LaunchDescription(node_list)
