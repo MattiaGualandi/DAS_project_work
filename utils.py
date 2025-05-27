@@ -173,18 +173,18 @@ def aggregative_tracking(A, z, cost_fcns , phis, alpha, eps, maxIters):
 
     for k in range(maxIters - 1):
         # Compute values for update
-        phi_old, phi_grad = phis(z[k])
+        phi_old, phi_grad_old = phis(z[k])
         _, cost_grad_z_old, cost_grad_sigma_old = cost_fcns(z[k], s[k])
         # Update z, s, v, phi and cost
-        z[k + 1] = z[k] - alpha * (cost_grad_z_old + v[k]*phi_grad)
-        phi_new, _ = phis(z[k + 1])
+        z[k + 1] = z[k] - alpha * (cost_grad_z_old + v[k]*phi_grad_old)
+        phi_new, phi_grad_new = phis(z[k + 1])
         s[k + 1] = A @ s[k] + phi_new - phi_old
         cost_new, cost_grad_z_new, cost_grad_sigma_new = cost_fcns(z[k + 1], s[k + 1])
         v[k + 1] = A @ v[k] + cost_grad_sigma_new - cost_grad_sigma_old
         # Compute values to plot
-        cost_distributed[k + 1] = np.sum(cost_new)              # Cost as the sum of the local costs
-        gradient_sum = np.sum(cost_grad_z_new, axis=0)+1/NN*np.sum(cost_grad_sigma_new, axis=0)          # Gradient for the current iteration
-        gradient_norms[k + 1] = np.linalg.norm(gradient_sum)    # Norm of the sum of the local gradients
+        cost_distributed[k + 1] = np.sum(cost_new)              
+        gradient = cost_grad_z_new + phi_grad_new * v[k + 1]    #v[k + 1] tends to 1/NN* np.sum(cost_grad_sigma_new, axis=0) 
+        gradient_norms[k + 1] = np.linalg.norm(gradient)    
         # Check for convergence
         if gradient_norms[k + 1] < eps:
             print(f"Converged at iteration {k + 1}")
@@ -197,7 +197,7 @@ def aggregative_tracking(A, z, cost_fcns , phis, alpha, eps, maxIters):
     return cost_distributed, gradient_norms, z, s
 
 
-def simulate_aggregative(positions, targets, estimates):
+def simulate_aggregative(positions, targets, estimates, topology):
     """
     Visualizes the evolution of agent positions, their estimates of the barycenter, 
     and the true barycenter over time.
@@ -211,6 +211,7 @@ def simulate_aggregative(positions, targets, estimates):
     _, _, d = positions.shape
 
     fig, ax = plt.subplots(figsize=(8, 8))
+    fig.suptitle(f"Animation for {topology} Topology", fontsize=16)
     ax.set_xlim(-1.1, 1.1)
     ax.set_ylim(-1.1, 1.1)
 
@@ -221,6 +222,10 @@ def simulate_aggregative(positions, targets, estimates):
     true_bary_plot, = ax.plot([], [], 'g*', markersize=12, label='True Barycenter')
 
     def update(frame):
+        
+        if frame >= iterations:
+            return []
+
         pos_frame = positions[frame]             # (N, 2)
         est_frame = estimates[frame]             # (N, 2)
         true_barycenter = pos_frame.mean(axis=0) # (2,)
@@ -231,76 +236,11 @@ def simulate_aggregative(positions, targets, estimates):
         ax.set_title(f"Iteration {frame}")
         return agents_plot, estimates_plot, true_bary_plot
 
-    ani = FuncAnimation(fig, update, frames=range(0, iterations, 5), interval=50, blit=False)
+    ani = FuncAnimation(fig, update, frames=range(0, iterations, 5), interval=50, blit=False, repeat=False)
     ax.legend()
     plt.grid(True)
     plt.show()
 
-
-def animation_with_barycenters(XX, NN, n_x, horizon, Adj, ax, targets, sigma_hist, wait_time=0.05):
-    axes_lim = (np.min(XX) - 1, np.max(XX) + 1)
-
-    for tt in range(len(horizon)):
-        # # Plot 2D trajectories
-        # ax.plot(
-        #     XX[:, 0:n_x*NN:n_x],
-        #     XX[:, 1:n_x*NN:n_x],
-        #     color="tab:gray",
-        #     linestyle="dashed",
-        #     alpha=0.5,
-        # )
-
-        xx_tt = XX[tt].reshape((NN, n_x))  # current positions
-
-        # Plot targets
-        ax.plot(targets[:, 0], targets[:, 1], 'ks', label='Targets')
-
-        # Plot distributed barycenter estimates (one per agent)
-        sigma_tt = sigma_hist[tt]  # shape (NN, 2)
-        ax.plot(sigma_tt[:, 0], sigma_tt[:, 1], 'cx', label='Distributed σ_i')
-
-        # Plot centralized barycenter
-        bary_center = np.mean(xx_tt, axis=0)
-        ax.plot(bary_center[0], bary_center[1], 'bo', markersize=10, label='Centralized Barycenter')
-
-        # Plot agents and communication edges
-        for ii in range(NN):
-            p_i = xx_tt[ii]
-
-            ax.plot(
-                p_i[0],
-                p_i[1],
-                marker="o",
-                markersize=15,
-                fillstyle="full",
-                color="tab:red",
-            )
-
-            # for jj in range(NN):
-            #     if Adj[ii, jj] and jj > ii:
-            #         p_j = xx_tt[jj]
-            #         ax.plot(
-            #             [p_i[0], p_j[0]],
-            #             [p_i[1], p_j[1]],
-            #             linewidth=1,
-            #             color="steelblue",
-            #             linestyle="solid",
-            #         )
-
-        ax.set_xlim(axes_lim)
-        ax.set_ylim(axes_lim)
-        ax.axis("equal")
-        ax.set_xlabel("first component")
-        ax.set_ylabel("second component")
-        ax.set_title(f"Simulation time = {horizon[tt]:.2f} s")
-        ax.legend()
-
-        if tt == 0:
-            ax.legend()
-
-        plt.show(block=False)
-        plt.pause(wait_time)
-        ax.cla()
 
 def generate_circle_points(center, radius, n_points):
     cx, cy = center

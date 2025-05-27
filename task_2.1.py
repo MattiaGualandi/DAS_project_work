@@ -1,7 +1,7 @@
 import numpy as np
 import networkx as nx
 import matplotlib.pyplot as plt
-from utils import create_graph, gradient_tracking, aggregative_cost_fcn, aggregative_tracking, phi, animation_with_barycenters, generate_circle_points, simulate_aggregative
+from utils import create_graph, gradient_tracking, aggregative_cost_fcn, aggregative_tracking, phi, generate_circle_points, simulate_aggregative
 
 np.random.seed(0)
 
@@ -9,8 +9,8 @@ np.random.seed(0)
 NN = 20          # Number of agents and respective targets
 d = 2           # Dimension of the problem
 eps = 1e-13     # Tolerance for convergence
-maxIters = 1000 # Maximum number of iterations
-alpha = 0.05   # Step size
+maxIters = 10000 # Maximum number of iterations
+alpha = 0.005   # Step size
 
 # Generate random targets' locations
 # target_location = np.random.uniform(size=(NN, d))
@@ -23,13 +23,12 @@ agg_cost_fcns = aggregative_cost_fcn(target_location)
 # z_opt = target_location
 
 # Create graphs and run Gradient Tracking for each topology
-# graph_types = ['erdos', 'cycle', 'path', 'star']
-graph_types = ['erdos']
+graph_types = ['erdos', 'cycle', 'path', 'star']
 
 results_cost = {}
-results_consensus_error = {} # TODO check if to be removed
 results_gradient = {}
 results_z = {}
+results_s = {} 
 
 for topology in graph_types:
     print(f"Running Gradient Tracking on {topology} graph...")
@@ -45,6 +44,9 @@ for topology in graph_types:
 
     results_gradient[topology] = gradient_history
     results_cost[topology] = cost_history
+    results_z[topology] = z
+    results_s[topology] = s
+
 
 
 for topology in graph_types:
@@ -69,11 +71,4 @@ for topology in graph_types:
     axes[1].legend()
     axes[1].grid(True)
 
-simulate_aggregative(z, target_location, s)
-
-# Tmax = 5 # maximum time for the simulation
-# dt = 0.01 # "discretization step"
-# horizon = np.arange(0, Tmax+dt, dt) 
-# fig, ax = plt.subplots()
-# animation_with_barycenters(z.reshape(maxIters, NN*d), NN, 2, horizon, Adj, ax, target_location, s)
-# plt.show()
+    simulate_aggregative(results_z[topology], target_location, results_s[topology], topology)
