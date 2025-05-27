@@ -173,17 +173,17 @@ def aggregative_tracking(A, z, cost_fcns , phis, alpha, eps, maxIters):
 
     for k in range(maxIters - 1):
         # Compute values for update
-        phi_old, _ = phis(z[k])
-        phi_new, phi_grad = phis(z[k + 1])
+        phi_old, phi_grad = phis(z[k])
         _, cost_grad_z_old, cost_grad_sigma_old = cost_fcns(z[k], s[k])
-        cost_new, cost_grad_z_new, cost_grad_sigma_new = cost_fcns(z[k + 1], s[k + 1])
-        # Update z, s and v
+        # Update z, s, v, phi and cost
         z[k + 1] = z[k] - alpha * (cost_grad_z_old + v[k]*phi_grad)
+        phi_new, _ = phis(z[k + 1])
         s[k + 1] = A @ s[k] + phi_new - phi_old
+        cost_new, cost_grad_z_new, cost_grad_sigma_new = cost_fcns(z[k + 1], s[k + 1])
         v[k + 1] = A @ v[k] + cost_grad_sigma_new - cost_grad_sigma_old
         # Compute values to plot
         cost_distributed[k + 1] = np.sum(cost_new)              # Cost as the sum of the local costs
-        gradient_sum = np.sum(cost_grad_z_new, axis=0)          # Gradient for the current iteration
+        gradient_sum = np.sum(cost_grad_z_new, axis=0)+1/NN*np.sum(cost_grad_sigma_new, axis=0)          # Gradient for the current iteration
         gradient_norms[k + 1] = np.linalg.norm(gradient_sum)    # Norm of the sum of the local gradients
         # Check for convergence
         if gradient_norms[k + 1] < eps:
