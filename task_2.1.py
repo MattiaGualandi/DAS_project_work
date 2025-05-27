@@ -9,7 +9,7 @@ np.random.seed(0)
 NN = 20          # Number of agents and respective targets
 d = 2           # Dimension of the problem
 eps = 1e-13     # Tolerance for convergence
-maxIters = 10000 # Maximum number of iterations
+maxIters = 5000 # Maximum number of iterations
 alpha = 0.005   # Step size
 
 # Generate random targets' locations
@@ -56,7 +56,7 @@ for topology in graph_types:
     fig.suptitle(f"Results for {topology} Topology", fontsize=16)
 
     # Plot the evolution of the cost
-    axes[0].plot(results_cost[topology], label="Distributed Cost")
+    axes[0].semilogy(results_cost[topology], label="Distributed Cost")
     axes[0].set_title("Cost Evolution")
     axes[0].set_xlabel("Iterations")
     axes[0].set_ylabel("Cost (log scale)")
