@@ -71,7 +71,7 @@ def gradient_tracking(A, z, cost_fcns, alpha, eps, maxIters):
         s[k + 1] = A @ s[k] + grad_new - grad_old
         # Compute values to plot
         cost_distributed[k+1] = np.sum(costs)                   # Cost as the sum of the local costs
-        gradient_sum = np.sum(grad_new)                         # Gradient for the current iteration
+        gradient_sum = np.sum(grad_new, axis=0)                 # Gradient for the current iteration as the sum of the local gradients
         gradient_norms[k + 1] = np.linalg.norm(gradient_sum)    # Norm of the sum of the local gradients
         # Check for convergence
         if gradient_norms[k + 1] < eps:
