@@ -66,7 +66,7 @@ for topo in graph_types:
     fig.suptitle(f"Results for {topo} Topology", fontsize=16)
 
     # Plot the evolution of the cost
-    axes[0].plot(results_cost[topo], label="Distributed Cost")
+    axes[0].semilogy(results_cost[topo], label="Distributed Cost")
     axes[0].axhline(y=cost_opt, color='r', linestyle='--', label="Centralized Optimal Cost")
     axes[0].set_title("Cost Evolution")
     axes[0].set_xlabel("Iterations")

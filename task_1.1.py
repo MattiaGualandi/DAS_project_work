@@ -13,7 +13,7 @@ NN = 10             # Number of agents
 d = 2               # Dimension of the problem
 eps = 1e-7          # Tolerance for convergence
 maxIters = 1000     # Maximum number of iterations
-alpha = 0.05        # Step size
+alpha = 0.01        # Step size
 
 # Generate random cost functions parameters
 # Generate random symmetric positive semi-definite matrices for Q
@@ -33,7 +33,9 @@ z_opt = -np.linalg.solve(Qcentr, rcentr).reshape(1, d)  # Centralized optimal so
 cost_opt = quadratic_cost_fcn(Qcentr.reshape(1, d, d), rcentr.reshape(1, d))(z_opt)[0]
 
 # Create graphs and run Gradient Tracking for each topology
-graph_types = ['erdos', 'cycle', 'path', 'star']
+# graph_types = ['erdos', 'cycle', 'path', 'star']
+graph_types = ['star']
+
 results_cost = {}
 results_consensus_error = {}
 results_gradient = {}
@@ -66,11 +68,10 @@ for topo in graph_types:
     fig.suptitle(f"Results for {topo} Topology", fontsize=16)
 
     # Plot the evolution of the cost
-    axes[0, 0].plot(results_cost[topo], label="Distributed Cost")
-    axes[0, 0].axhline(y=cost_opt, color='r', linestyle='--', label="Centralized Optimal Cost")
-    axes[0, 0].set_title("Cost Evolution")
+    axes[0, 0].semilogy(results_cost[topo] - cost_opt, label="Distributed Cost")
+    axes[0, 0].set_title("Cost Difference Evolution")
     axes[0, 0].set_xlabel("Iterations")
-    axes[0, 0].set_ylabel("Cost (log scale)")
+    axes[0, 0].set_ylabel("Cost difference (log scale)")
     axes[0, 0].legend()
     axes[0, 0].grid(True)
 
