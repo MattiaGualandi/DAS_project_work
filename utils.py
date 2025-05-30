@@ -163,24 +163,24 @@ def aggregative_tracking(A, z, cost_fcns , phis, alpha, eps, maxIters):
     NN = A.shape[0]
     s = np.zeros_like(z)                    # Allocate s for all iterations
     v = np.zeros_like(z)                    # Allocate v for all iterations
-    cost_distributed = np.zeros(maxIters)   # Allocate cost for all iterations
+    # cost_distributed = np.zeros(maxIters)   # Allocate cost for all iterations
     gradient_norm = np.zeros(maxIters)      # Allocate gradient norms for all iterations
-    # cost_centralized = np.zeros(maxIters)   # Allocate cost for all iterations
+    cost_centralized = np.zeros(maxIters)   # Allocate cost for all iterations
 
     s[0], phi_grad = phis(z[0])                     # Initialize s with the contribution of z[0] to sigma estimate
     costs, grad_z_0, v[0] = cost_fcns(z[0], s[0])   # Initialize cost and v with the gradient respect to sigma of the cost function at z[0] and s[0]
     
-    # Compute values to plot for the first iteration (Distributed estimations)
-    cost_distributed[0] = np.sum(costs)             # Cost as the sum of the local costs
-    gradient = grad_z_0 + phi_grad * v[0]           # Gradient for the first iteration
-    gradient_norm[0] = np.linalg.norm(gradient)    # Norm of the gradient
+    # # Compute values to plot for the first iteration (Distributed estimations)
+    # cost_distributed[0] = np.sum(costs)             # Cost as the sum of the local costs
+    # gradient = grad_z_0 + phi_grad * v[0]           # Gradient for the first iteration
+    # gradient_norm[0] = np.linalg.norm(gradient)    # Norm of the gradient
 
-    # # Compute values to plot for the first iteration (Centralized)
-    # sigma = 1/NN * np.sum(z[0], axis=0)             # Actual Baricenter at iteration 0
-    # costs, cost_grad_z_centr, cost_grad_sigma_centr = cost_fcns(z[0], sigma)                # Compute centralized cost and gradients
-    # cost_centralized[0] = np.sum(costs)             # Cost as the sum of the local costs
-    # gradient = cost_grad_z_centr + (1/NN)*phi_grad*np.sum(cost_grad_sigma_centr, axis=0)    # Centralized gradient for the first iteration
-    # gradient_norm[0] = np.linalg.norm(gradient)     # Norm of the gradient
+    # Compute values to plot for the first iteration (Centralized)
+    sigma = 1/NN * np.sum(z[0], axis=0)             # Actual Baricenter at iteration 0
+    costs, cost_grad_z_centr, cost_grad_sigma_centr = cost_fcns(z[0], sigma)                # Compute centralized cost and gradients
+    cost_centralized[0] = np.sum(costs)             # Cost as the sum of the local costs
+    gradient = cost_grad_z_centr + (1/NN)*phi_grad*np.sum(cost_grad_sigma_centr, axis=0)    # Centralized gradient for the first iteration
+    gradient_norm[0] = np.linalg.norm(gradient)     # Norm of the gradient
 
     for k in range(maxIters - 1):
         # Compute values for update
@@ -192,17 +192,17 @@ def aggregative_tracking(A, z, cost_fcns , phis, alpha, eps, maxIters):
         s[k + 1] = A @ s[k] + phi_new - phi_old
         cost_new, cost_grad_z_new, cost_grad_sigma_new = cost_fcns(z[k + 1], s[k + 1])
         v[k + 1] = A @ v[k] + cost_grad_sigma_new - cost_grad_sigma_old
-        # Compute values to plot (Distributed estimations)
-        cost_distributed[k + 1] = np.sum(cost_new)              
-        gradient = cost_grad_z_new + phi_grad_new * v[k + 1]    #v[k + 1] tends to 1/NN* np.sum(cost_grad_sigma_new, axis=0) 
-        gradient_norm[k + 1] = np.linalg.norm(gradient)
+        # # Compute values to plot (Distributed estimations)
+        # cost_distributed[k + 1] = np.sum(cost_new)              
+        # gradient = cost_grad_z_new + phi_grad_new * v[k + 1]    #v[k + 1] tends to 1/NN* np.sum(cost_grad_sigma_new, axis=0) 
+        # gradient_norm[k + 1] = np.linalg.norm(gradient)
 
         # Compute values to plot (Centralized)
-        # sigma = 1/NN * np.sum(z[k + 1], axis=0)             # Actual Baricenter at current iteration
-        # costs, cost_grad_z_centr, cost_grad_sigma_centr = cost_fcns(z[k + 1], sigma)                # Compute centralized cost and gradients
-        # cost_centralized[k + 1] = np.sum(costs)             # Cost as the sum of the local costs
-        # gradient = cost_grad_z_centr + (1/NN)*phi_grad_new*np.sum(cost_grad_sigma_centr, axis=0)    # Centralized gradient for the current iteration
-        # gradient_norm[k + 1] = np.linalg.norm(gradient)     # Norm of the gradient
+        sigma = 1/NN * np.sum(z[k + 1], axis=0)             # Actual Baricenter at current iteration
+        costs, cost_grad_z_centr, cost_grad_sigma_centr = cost_fcns(z[k + 1], sigma)                # Compute centralized cost and gradients
+        cost_centralized[k + 1] = np.sum(costs)             # Cost as the sum of the local costs
+        gradient = cost_grad_z_centr + (1/NN)*phi_grad_new*np.sum(cost_grad_sigma_centr, axis=0)    # Centralized gradient for the current iteration
+        gradient_norm[k + 1] = np.linalg.norm(gradient)     # Norm of the gradient
 
         # Check for convergence
         if gradient_norm[k + 1] < eps:
@@ -213,7 +213,7 @@ def aggregative_tracking(A, z, cost_fcns , phis, alpha, eps, maxIters):
             z = z[:k + 2]
             s = s[:k + 2]
             break
-    return cost_distributed, gradient_norm, z, s    #cost_centralized
+    return cost_centralized, gradient_norm, z, s    #cost_distributed
 
 
 def simulate_aggregative(positions, targets, estimates, topology):

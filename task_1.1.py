@@ -33,8 +33,8 @@ z_opt = -np.linalg.solve(Qcentr, rcentr).reshape(1, d)  # Centralized optimal so
 cost_opt = quadratic_cost_fcn(Qcentr.reshape(1, d, d), rcentr.reshape(1, d))(z_opt)[0]
 
 # Create graphs and run Gradient Tracking for each topology
-# graph_types = ['erdos', 'cycle', 'path', 'star']
-graph_types = ['star']
+graph_types = ['erdos', 'cycle', 'path', 'star']
+# graph_types = ['star']
 
 results_cost = {}
 results_consensus_error = {}
