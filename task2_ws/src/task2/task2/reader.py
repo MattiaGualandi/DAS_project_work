@@ -16,11 +16,14 @@ class Reader(Node):
 
         # Parametri: lista di ID agenti da ascoltare
         self.agent_ids = self.get_parameter("ids").value
+        self.max_iters = self.get_parameter("max_iter").value
         
         self.history =  {i : {"z":[],
                               "s":[],
                               "v":[]
                               } for i in self.agent_ids}
+        
+        self.counter_temp=0
         
         # Creating the subscribers
         for j in self.agent_ids:
@@ -36,6 +39,8 @@ class Reader(Node):
         d=2
         i= int(msg.data[0])
 
+        k=int(msg.data[1])
+
         z_i = np.array(msg.data[2 : 2+d])
         s_i = np.array(msg.data[2+d : 2+2*d])
         v_i = np.array(msg.data[2+2*d : 2+3*d])
@@ -45,16 +50,22 @@ class Reader(Node):
         self.history[i]["s"].append([float(s_i[j]) for j in range(d)])
         self.history[i]["v"].append([float(v_i[j]) for j in range(d)])
 
-        print(len(self.history[i]["z"]), len(self.history[i]["s"]), len(self.history[i]["v"]))
+
+
+        if k == self.max_iters:
+            self.counter_temp+=1
+        
+        if self.counter_temp == len(self.agent_ids):
+            self.save_to_file()
+            print("Maximum iteration reached. Shutting down and saving file")
+            self.counter_temp=0
+            self.destroy_node()
 
     def save_to_file(self, filename="aggregated_data.json"):
         path = os.path.join(os.getcwd(), filename)
-        try:
-            with open(path, "w") as f:
-                json.dump(self.history, f, indent=2)
-            self.get_logger().info(f"Data saved to {path}")
-        except Exception as e:
-            self.get_logger().error(f"JSON dump failed: {e}")
+        with open(path, "w") as f:
+            json.dump(self.history, f, indent=2)
+        self.get_logger().info(f"Data saved to {path}")
 
 
 
@@ -62,16 +73,9 @@ class Reader(Node):
 def main(args=None):
     rclpy.init()
     aReader = Reader()
-
-    try:
-        rclpy.spin(aReader)
-    except KeyboardInterrupt:
-        aReader.get_logger().info("Interrupted, saving data...")
-        
-    finally:
-        aReader.save_to_file()
-        aReader.destroy_node()
-        rclpy.shutdown()
+    rclpy.spin(aReader)
+    aReader.destroy_node()
+    rclpy.shutdown()
 
 if __name__ == '__main__':
     main()

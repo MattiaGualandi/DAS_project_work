@@ -34,14 +34,18 @@ def create_graph(NN, topology="erdos", p_er=0.5):
     # A is double stochastic
     return Adj, A, [list(G.neighbors(i)) for i in range(NN)]
 
-N = 3
+N = 4
 d = 2
+max_iter=10
+alpha=0.001
+
 A, Adj, neigh = create_graph(N, topology="path", p_er=0.5)
 # x = np.random.randint(low=0, high=100, size=N)
 x = np.random.randint(low=0, high=100, size=(N, d))
 
 package="task2"
 target_locations=[[int(np.random.randint(low=0, high=10)) for _ in range(d)] for _ in range(N)]
+
 
 def generate_launch_description():
 
@@ -61,6 +65,8 @@ def generate_launch_description():
                     "adj_matrix": [float(Adj[i, j]) for j in range(N)],
                     "target_location":target_locations[i],
                     "xzero": [int(x[i][j]) for j in range(d)],
+                    "max_iter":max_iter,
+                    "alpha": alpha,
                 }],
                 output="screen",
                 prefix=f'xterm -fa "Monospace" -fs 10 -title "agent_{i}" -hold -e',
@@ -100,6 +106,7 @@ def generate_launch_description():
             parameters=[
                 {
                     "ids": [i for i in range(N)],
+                    "max_iter":max_iter,
                 }
             ],
             output="screen",

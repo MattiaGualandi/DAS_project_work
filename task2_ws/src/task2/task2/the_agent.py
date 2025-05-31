@@ -18,10 +18,11 @@ class TheAgent(Node):
         self.neighbors_weights = self.get_parameter("adj_matrix").value
         self.target_location = self.get_parameter("target_location").value
         self.z0 = self.get_parameter("xzero").value
+        self.max_iters = self.get_parameter("max_iter").value
+        self.alpha= self.get_parameter("alpha").value
+        
         
         self.k = 0 # time-stamp parameter, alias, actual istant of time
-        self.alpha = 0.001
-        self.max_iters = 50
         
         print(f"Agent {self.agent_id} is ready")
         print(f"My neighbors are: {self.neighbors}")
@@ -100,9 +101,9 @@ class TheAgent(Node):
                 for j in self.neighbors:
                     #(_, _, s_j, v_j) = self.received_data[j].pop(0)
                     data = self.received_data[j].pop(0)
-                    z_j = np.array(data[2 : 2+d])
-                    s_j = np.array(data[2+d : 2+2*d])
-                    v_j = np.array(data[2+2*d : 2+3*d])
+                    z_j = np.array(data[1 : 1+d])
+                    s_j = np.array(data[1+d : 1+2*d])
+                    v_j = np.array(data[1+2*d : 1+3*d])
                     
                     s_j_sum += self.neighbors_weights[j] * s_j
                     v_j_sum += self.neighbors_weights[j] * v_j
