@@ -31,16 +31,17 @@ class Visualizer(Node):
         self.publisher = self.create_publisher(Marker, f"/visualization_topic_{self.id}", 10)
 
     def listener_callback(self, msg):
+        d=2
         marker_agent = Marker()
         marker_target = Marker()
         marker_est_bar = Marker()
 
         # set the pose of the marker (orientation is omitted in this example)
-        marker_agent.pose.position.x = float(msg.data[1])
-        marker_agent.pose.position.y = float(msg.data[2])
+        marker_agent.pose.position.x = float(msg.data[2])
+        marker_agent.pose.position.y = float(msg.data[1+d])
 
-        marker_est_bar.pose.position.x = float(msg.data[3])
-        marker_est_bar.pose.position.y = float(msg.data[4])
+        marker_est_bar.pose.position.x = float(msg.data[2+d])
+        marker_est_bar.pose.position.y = float(msg.data[1+2*d])
 
         marker_target.pose.position.x = float(self.target_location[0])
         marker_target.pose.position.y = float(self.target_location[1])

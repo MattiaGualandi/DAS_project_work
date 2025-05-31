@@ -100,9 +100,9 @@ class TheAgent(Node):
                 for j in self.neighbors:
                     #(_, _, s_j, v_j) = self.received_data[j].pop(0)
                     data = self.received_data[j].pop(0)
-                    z_j = np.array(data[1 : 1+d])
-                    s_j = np.array(data[1+d : 1+2*d])
-                    v_j = np.array(data[1+2*d : 1+3*d])
+                    z_j = np.array(data[2 : 2+d])
+                    s_j = np.array(data[2+d : 2+2*d])
+                    v_j = np.array(data[2+2*d : 2+3*d])
                     
                     s_j_sum += self.neighbors_weights[j] * s_j
                     v_j_sum += self.neighbors_weights[j] * v_j

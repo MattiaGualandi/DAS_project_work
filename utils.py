@@ -60,7 +60,7 @@ def gradient_tracking(A, z, cost_fcns, alpha, eps, maxIters):
 
     costs, s[0] = cost_fcns(z[0])               # Initialize s and cost for the first iteration
     cost_distributed[0] = np.sum(costs)         # Cost as the sum of the local costs
-    gradient_norms[0] = np.linalg.norm(np.sum(s[0]))  # Norm of the sum of the local gradients
+    gradient_norms[0] = np.linalg.norm(np.sum(s[0], axis=0))  # Norm of the sum of the local gradients
 
     for k in range(maxIters - 1):
         # Update z 
@@ -139,7 +139,7 @@ def simulate_localization(positions, targets, estimates):
         ax.set_title(f"Iteration {frame}")
         return estimate_scatter
 
-    ani = FuncAnimation(fig, update, frames=range(0, iterations, 5), interval=10, blit=False)
+    ani = FuncAnimation(fig, update, frames=range(0, iterations, 5), interval=10, blit=False, repeat=False)
     ax.legend()
     plt.grid(True)
     plt.show()
