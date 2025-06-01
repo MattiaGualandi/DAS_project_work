@@ -14,7 +14,7 @@ alpha = 0.005   # Step size
 
 # Generate random targets' locations
 # target_location = np.random.uniform(size=(NN, d))
-target_location = generate_circle_points(center=(0,0), radius=1, n_points=NN) # Uncomment to use circle points
+target_location = generate_circle_points(center=(0,0), radius=1, n_points=NN)
 
 # Create aggregative cost functions for each agent
 agg_cost_fcns = aggregative_cost_fcn(target_location)

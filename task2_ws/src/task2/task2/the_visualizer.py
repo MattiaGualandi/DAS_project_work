@@ -1,117 +1,111 @@
 import rclpy
 from rclpy.node import Node
-from visualization_msgs.msg import Marker
-from std_msgs.msg import Float32MultiArray as msg_float
-
+from visualization_msgs.msg import Marker, MarkerArray
+import os, json
 
 class Visualizer(Node):
     def __init__(self):
-        super().__init__(
-            "visualizer",
-            allow_undeclared_parameters=True,
-            automatically_declare_parameters_from_overrides=True,
-        )
+        super().__init__('visualizer', allow_undeclared_parameters=True,
+                         automatically_declare_parameters_from_overrides=True)
 
-        # Get parameters from launcher
-        self.color_agent = self.get_parameter("color_agent").value
-        self.color_target = self.get_parameter("color_target").value
-        self.id = self.get_parameter("id").value
-        self.color_est_bar = self.get_parameter("color_est_bar").value
-        #self.color_real_bar = self.get_parameter("color_real_bar").value
-        self.target_location = self.get_parameter("target_location").value
+        # Load agent data from JSON
+        json_path = os.path.join(os.getcwd(), 'aggregated_data.json')
+        with open(json_path, 'r') as f:
+            self.agents_data = json.load(f)
 
-        #######################################################################################
-        # Subscribe to the topic
-        self.subscription = self.create_subscription(
-            msg_float, f"/topic_{self.id}", self.listener_callback, 10
-        )
+        # Get parameters from launch
+        self.color_agent   = self.get_parameter('color_agent').value
+        self.color_target  = self.get_parameter('color_target').value
+        self.color_est_bar = self.get_parameter('color_est_bar').value
+        self.color_real_bar = self.get_parameter('color_real_bar').value
 
-        #######################################################################################
-        # Create the publisher that will communicate with Rviz
-        self.publisher = self.create_publisher(Marker, f"/visualization_topic_{self.id}", 10)
+        self.ids           = self.get_parameter('ids').value
+        self.max_iter      = self.get_parameter('max_iter').value
+        tgt_flat           = self.get_parameter('target_location').value
+        self.targets       = [tgt_flat[i:i+2] for i in range(0, len(tgt_flat), 2)]
 
-    def listener_callback(self, msg):
-        d=2
-        marker_agent = Marker()
-        marker_target = Marker()
-        marker_est_bar = Marker()
+        # Publisher for MarkerArray
+        self.pub = self.create_publisher(MarkerArray, '/visualization_topic', 10)
 
-        # set the pose of the marker (orientation is omitted in this example)
-        marker_agent.pose.position.x = float(msg.data[2])
-        marker_agent.pose.position.y = float(msg.data[1+d])
+        # Iteration index
+        self.k = 0
 
-        marker_est_bar.pose.position.x = float(msg.data[2+d])
-        marker_est_bar.pose.position.y = float(msg.data[1+2*d])
+        # Periodic timer callback (every 1 second)
+        self.create_timer(1, self.marker_callback)
 
-        marker_target.pose.position.x = float(self.target_location[0])
-        marker_target.pose.position.y = float(self.target_location[1])
+    def marker_callback(self):
+        if self.k > self.max_iter:
+            return  # Stop after the last frame
 
-        # Specify the color of the marker as RGBA
-        marker_agent.color.r = self.color_agent[0]
-        marker_agent.color.g = self.color_agent[1]
-        marker_agent.color.b = self.color_agent[2]
-        marker_agent.color.a = self.color_agent[3]
-        marker_target.color.r = self.color_target[0]
-        marker_target.color.g = self.color_target[1]
-        marker_target.color.b = self.color_target[2]
-        marker_target.color.a = self.color_target[3]
-        marker_est_bar.color.r = self.color_est_bar[0]
-        marker_est_bar.color.g = self.color_est_bar[1]
-        marker_est_bar.color.b = self.color_est_bar[2]
-        marker_est_bar.color.a = self.color_est_bar[3]
-        # marker_real_bar.color.r = self.color_real_bar[0]
-        # marker_real_bar.color.g = self.color_real_bar[1]
-        # marker_real_bar.color.b = self.color_real_bar[2]
-        # marker_real_bar.color.a = self.color_real_bar[3]
+        m_agents   = MarkerArray()
+        m_targets  = MarkerArray()
+        m_est_bars = MarkerArray()
+        m_real_bars = MarkerArray()
 
+        z=[]
 
-        # other options
+        for i in self.ids:
+            # save the current position of the agent
+            z.append(self.agents_data[f'{i}']['z'][self.k])
 
-        marker_agent.header.frame_id = "map"
-        marker_agent.ns = f"agent_{self.id}"
-        marker_agent.id = self.id
-        marker_agent.type = Marker.SPHERE
-        marker_agent.action = Marker.ADD
-        marker_agent.scale.x = 1.0
-        marker_agent.scale.y = 1.0
-        marker_agent.scale.z = 1.0
+            # Agent marker
+            agent_m = self._make_marker(ns='agent', mid=i,
+                                        pos=self.agents_data[f'{i}']['z'][self.k],
+                                        color=self.color_agent)
+            m_agents.markers.append(agent_m)
 
-        marker_target.header.frame_id = "map"
-        marker_target.ns = f"target_{self.id}"
-        marker_target.id = self.id
-        marker_target.type = Marker.SPHERE
-        marker_target.action = Marker.ADD
-        marker_target.scale.x = 1.0
-        marker_target.scale.y = 1.0
-        marker_target.scale.z = 1.0
+            # Target marker
+            target_m = self._make_marker(ns='target', mid=i,
+                                         pos=self.targets[i],
+                                         color=self.color_target)
+            m_targets.markers.append(target_m)
 
-        marker_est_bar.header.frame_id = "map"
-        marker_est_bar.ns = f"barycenter_est_{self.id}"
-        marker_est_bar.id = self.id
-        marker_est_bar.type = Marker.SPHERE
-        marker_est_bar.action = Marker.ADD
-        marker_est_bar.scale.x = 1.0
-        marker_est_bar.scale.y = 1.0
-        marker_est_bar.scale.z = 1.0
+            # Estimated barycenter marker
+            est_m = self._make_marker(ns='bary_est', mid=i,
+                                      pos=self.agents_data[f'{i}']['s'][self.k],
+                                      color=self.color_est_bar)
+            m_est_bars.markers.append(est_m)
 
-        # Publish the message
-        self.publisher.publish(marker_agent)
-        self.publisher.publish(marker_target)
-        self.publisher.publish(marker_est_bar)
-        # self.publisher.publish(marker_real_bar)
+        # Compute barycenter position
+        barycenter = [sum(coord) / len(z) for coord in zip(*z)]
+
+        # Real barycenter marker
+        real_m = self._make_marker(ns='bary_real', mid=i,
+                                    pos=barycenter,
+                                    color=self.color_real_bar)
+        m_real_bars.markers.append(real_m)
+
+        # Publish all marker arrays
+        self.pub.publish(m_agents)
+        self.pub.publish(m_targets)
+        self.pub.publish(m_est_bars)
+        self.pub.publish(m_real_bars)
+
+        self.get_logger().info(f'Published frame {self.k}')
+        self.k += 1
+
+    def _make_marker(self, ns: str, mid: int, pos, color):
+        m = Marker()
+        m.header.frame_id = 'map'
+        m.ns = ns
+        m.id = mid
+        m.type = Marker.SPHERE
+        m.action = Marker.ADD
+        m.pose.position.x = float(pos[0])
+        m.pose.position.y = float(pos[1])
+        m.scale.x = m.scale.y = m.scale.z = 2.5  # Size of the marker
+        m.color.r, m.color.g, m.color.b, m.color.a = color
+        m.lifetime.sec = 0  # Persistent marker (doesn't expire)
+        return m
 
 def main():
     rclpy.init()
-
-    visualizer = Visualizer()
-
+    node = Visualizer()
     try:
-        rclpy.spin(visualizer)
+        rclpy.spin(node)
     except KeyboardInterrupt:
-        print("----- Visualizer stopped cleanly -----")
-    finally:
-        rclpy.shutdown()
+        pass
+    rclpy.shutdown()
 
-
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

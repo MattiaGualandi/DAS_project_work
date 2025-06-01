@@ -134,6 +134,7 @@ class TheAgent(Node):
                 if self.k > self.max_iters:
                     print("Maximum iteration reached. Shutting down!")
                     self.destroy_node()
+                    rclpy.shutdown()
 
     def compute_gradient(self, z_i, s_i):
         z_i_arr = np.array(z_i)

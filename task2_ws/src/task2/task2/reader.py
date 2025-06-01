@@ -60,6 +60,7 @@ class Reader(Node):
             print("Maximum iteration reached. Shutting down and saving file")
             self.counter_temp=0
             self.destroy_node()
+            rclpy.shutdown()
 
     def save_to_file(self, filename="aggregated_data.json"):
         path = os.path.join(os.getcwd(), filename)
