@@ -71,7 +71,8 @@ class Visualizer(Node):
         # Real barycenter marker
         real_m = self._make_marker(ns='bary_real', mid=i,
                                     pos=barycenter,
-                                    color=self.color_real_bar)
+                                    color=self.color_real_bar, 
+                                    size = 2.55)
         m_real_bars.markers.append(real_m)
 
         # Publish all marker arrays
@@ -80,16 +81,15 @@ class Visualizer(Node):
         self.pub.publish(m_est_bars)
         self.pub.publish(m_real_bars)
 
-        self.get_logger().info(f'Published frame {self.k}')
+        self.get_logger().info(f'Published iteration {self.k}')
         self.k += 1
 
         if self.k > self.max_iter:
             print("Maximum iteration reached. Shutting down!")
             self.finished = True
-            # Stop timer so no further callbacks are scheduled
             self.timer.cancel()
 
-    def _make_marker(self, ns: str, mid: int, pos, color):
+    def _make_marker(self, ns: str, mid: int, pos, color, size=2.5):
         m = Marker()
         m.header.frame_id = 'map'
         m.ns = ns
@@ -98,7 +98,7 @@ class Visualizer(Node):
         m.action = Marker.ADD
         m.pose.position.x = float(pos[0])
         m.pose.position.y = float(pos[1])
-        m.scale.x = m.scale.y = m.scale.z = 2.5  # Size of the marker
+        m.scale.x = m.scale.y = m.scale.z = size  # Size of the marker
         m.color.r, m.color.g, m.color.b, m.color.a = color
         m.lifetime.sec = 0  # Persistent marker (doesn't expire)
         return m
@@ -109,15 +109,12 @@ def main():
     try:
         while rclpy.ok() and not aVisualizer.finished:
             rclpy.spin_once(aVisualizer, timeout_sec=0.1)
+    except KeyboardInterrupt:
+         pass    
     finally:
         print("Shutting down visualizer cleanly...")
         aVisualizer.destroy_node()
         rclpy.shutdown()
-    # try:
-    #     rclpy.spin(node)
-    # except KeyboardInterrupt:
-    #     pass
-    # rclpy.shutdown()
 
 if __name__ == '__main__':
     main()

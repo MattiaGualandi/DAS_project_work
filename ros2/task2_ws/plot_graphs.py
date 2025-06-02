@@ -4,20 +4,23 @@ import numpy as np
 import os
 import sys
 sys.path.append(os.getcwd())
-from utils import generate_circle_points, aggregative_cost_fcn, phi
+from utils import aggregative_cost_fcn, phi
+from globals import N, D, MAX_ITER, GAMMA, TARGET_LOCATIONS
 
 # Load JSON data
 with open('aggregated_data.json', 'r') as f:
     data = json.load(f)
 
 # Get relevant parameters
-N = len(data)
-num_iterations = len(data["0"]["z"])
-target_locations = generate_circle_points(center=(0,0), radius=50, n_points=N)
+N = N
+d = D
+max_iters = MAX_ITER + 1
+target_locations = TARGET_LOCATIONS
+gamma = GAMMA
 
 # Initialize arrays to store z and s histories
-z_history = np.zeros((N, num_iterations, 2))
-s_history = np.zeros((N, num_iterations, 2))
+z_history = np.zeros((N, max_iters, 2))
+s_history = np.zeros((N, max_iters, 2))
 
 for i in range(N):
     agent_data = data[str(i)]
@@ -30,41 +33,24 @@ s_history = s_history.transpose(1, 0, 2)
 
 
 # Initialize containers
-costs_all = np.zeros((num_iterations))
-grads_all = np.zeros((num_iterations))
+costs_all = np.zeros((max_iters))
+grads_all = np.zeros((max_iters))
 
 # Define the aggregative cost function
-agg_cost_fcn = aggregative_cost_fcn(target_locations)
+agg_cost_fcn = aggregative_cost_fcn(target_locations, gamma = gamma)
 
-#Initialize cost and gradient for the first iteration
-_, phi_grad = phi(z_history[0])
-costs, cost_grad_z_centr, cost_grad_sigma_centr = agg_cost_fcn(z_history[0], np.mean(z_history[0], axis = 0))
-print("costs", costs)
-costs_all[0] = np.sum(costs)             # Cost as the sum of the local costs
-gradient = cost_grad_z_centr + (1/N) * phi_grad * np.sum(cost_grad_sigma_centr, axis=0)    # Centralized gradient for the first iteration
-grads_all[0] = np.linalg.norm(gradient)     # Norm of the gradient
-
-for k in range(num_iterations - 1):
-    # Compute values for update
-    phi_old, phi_grad_old = phi(z_history[k])
-    _, cost_grad_z_old, cost_grad_sigma_old = agg_cost_fcn(z_history[k], np.mean(z_history[k], axis = 0))
-    # Update z, s, v, phi and cost
-    phi_new, phi_grad_new = phi(z_history[k + 1])
-    cost_new, cost_grad_z_new, cost_grad_sigma_new = agg_cost_fcn(z_history[k + 1], np.mean(z_history[k+1], axis = 0))
-    # # Compute values to plot (Distributed estimations)
-    # cost_distributed[k + 1] = np.sum(cost_new)              
-    # gradient = cost_grad_z_new + phi_grad_new * v[k + 1]    #v[k + 1] tends to 1/NN* np.sum(cost_grad_sigma_new, axis=0) 
-    # gradient_norm[k + 1] = np.linalg.norm(gradient)
-
+for k in range(max_iters):
     # Compute values to plot (Centralized)
-    sigma = 1/N * np.sum(z_history[k + 1], axis=0)             # Actual Baricenter at current iteration
-    costs, cost_grad_z_centr, cost_grad_sigma_centr = agg_cost_fcn(z_history[k + 1], sigma)                # Compute centralized cost and gradients
-    costs_all[k + 1] = np.sum(costs)             # Cost as the sum of the local costs
-    gradient = cost_grad_z_centr + (1/N) * phi_grad_new*np.sum(cost_grad_sigma_centr, axis=0)    # Centralized gradient for the current iteration
-    grads_all[k + 1] = np.linalg.norm(gradient)     # Norm of the gradient
+    phi_val, phi_grad = phi(z_history[k])
+    sigma = np.mean(phi_val, axis=0)             # Actual Baricenter at current iteration
+    costs, cost_grad_z_centr, cost_grad_sigma_centr = agg_cost_fcn(z_history[k], sigma)                # Compute centralized cost and gradients
+    gradient = cost_grad_z_centr + phi_grad * np.mean(cost_grad_sigma_centr, axis=0)    # Centralized gradient for the current iteration
+
+    costs_all[k] = np.sum(costs)             # Cost as the sum of the local costs
+    grads_all[k] = np.linalg.norm(gradient)     # Norm of the gradient
 
 # Convert to numpy arrays for easy averaging
-iterations = np.arange(num_iterations)
+iterations = np.arange(max_iters)
 
 # Plot cost and gradient norm history
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))

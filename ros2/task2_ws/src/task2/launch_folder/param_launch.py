@@ -3,26 +3,32 @@ from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from ament_index_python.packages import get_package_share_directory
-from launch.actions import RegisterEventHandler, ExecuteProcess
-from launch.event_handlers import OnProcessExit
 import numpy as np
 import os
 import sys
 
 sys.path.append(os.getcwd())
-from utils import create_graph, generate_circle_points
+from utils import create_graph
+from globals import N, D, MAX_ITER, ALPHA, GAMMA, TARGET_LOCATIONS
+
+package = "task2"
 
 # Static parameters
-N = 7
-d = 2
-max_iter = 100
-alpha = 0.05
+N = N
+d = D
+max_iter = MAX_ITER
+alpha = ALPHA
+gamma = GAMMA
 
-A, Adj, neigh = create_graph(N, topology="erdos", p_er=0.5)
+# Create communication graph
+A, Adj, neigh = create_graph(N, topology = "erdos", p_er = 0.5) # Graph type can be "erdos", "cycle", "path", or "star"
+
+# Generate random initial positions
 x = np.random.randint(low=0, high=50, size=(N, d))
-package = "task2"
-target_locations = generate_circle_points(center=(0, 0), radius=50, n_points=N)
-flat_target_locations = [int(val) for sublist in target_locations for val in sublist]
+
+# Generate target locations
+target_locations = TARGET_LOCATIONS
+flat_target_locations = [int(val) for sublist in target_locations for val in sublist] # Flatten the list of target locations for input to the visualizer
 
 def launch_setup(context, *args, **kwargs):
     mode = LaunchConfiguration("mode").perform(context)
@@ -44,6 +50,7 @@ def launch_setup(context, *args, **kwargs):
                         "xzero": [int(x[i][j]) for j in range(d)],
                         "max_iter": max_iter,
                         "alpha": alpha,
+                        "gamma": gamma,
                     }],
                     output="screen",
                     prefix=f"""xterm -fa "Monospace" -fs 10 -title "Agent_{i}" -e bash -c 'exec "$0" "$@"'""",

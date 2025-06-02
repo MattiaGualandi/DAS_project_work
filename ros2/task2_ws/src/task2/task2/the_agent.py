@@ -20,6 +20,7 @@ class TheAgent(Node):
         self.z0 = self.get_parameter("xzero").value
         self.max_iters = self.get_parameter("max_iter").value
         self.alpha= self.get_parameter("alpha").value
+        self.gamma = self.get_parameter("gamma").value
         
         self.k = 0 # time-stamp parameter, alias, actual istant of time
         self.finished = False
@@ -70,8 +71,7 @@ class TheAgent(Node):
             msg = MsgFloat()
             self.z_i = self.z0
             self.s_i = self.phi(self.z_i)[0]
-            self.v_i = self.compute_gradient(self.z_i, self.s_i)[1]
-            #msg.data = [float(self.agent_id), float(self.k), [float(self.z_i[j]) for j in range(len(self.z_i))], [float(self.s_i[j]) for j in range(len(self.s_i))], [float(self.v_i[j]) for j in range(len(self.v_i))]]
+            self.v_i = self.compute_gradient(self.z_i, self.s_i, self.gamma)[1]
             msg.data = np.concatenate((
             [float(self.agent_id), float(self.k)],
             self.z_i,
@@ -100,7 +100,6 @@ class TheAgent(Node):
                 v_j_sum = np.zeros((d,), dtype=float)
                 
                 for j in self.neighbors:
-                    #(_, _, s_j, v_j) = self.received_data[j].pop(0)
                     data = self.received_data[j].pop(0)
                     z_j = np.array(data[1 : 1+d])
                     s_j = np.array(data[1+d : 1+2*d])
@@ -109,14 +108,14 @@ class TheAgent(Node):
                     s_j_sum += self.neighbors_weights[j] * s_j
                     v_j_sum += self.neighbors_weights[j] * v_j
 
-                grad_z_old, grad_s_old=self.compute_gradient(z_old, s_old)
+                grad_z_old, grad_s_old=self.compute_gradient(z_old, s_old, self.gamma)
                 phi_old, grad_phi_old=self.phi(z_old)
 
                 self.z_i = z_old - self.alpha * (grad_z_old + grad_phi_old*v_old)
                 phi_new, _=self.phi(self.z_i)
                 self.s_i = s_j_sum + phi_new - phi_old
 
-                grad_z_new, grad_s_new=self.compute_gradient(self.z_i, self.s_i)
+                grad_z_new, grad_s_new=self.compute_gradient(self.z_i, self.s_i, self.gamma)
                 self.v_i = v_j_sum + grad_s_new - grad_s_old
 
                 msg = MsgFloat()
@@ -133,19 +132,15 @@ class TheAgent(Node):
                 self.k += 1
                 if self.k > self.max_iters:
                     print("Maximum iteration reached. Shutting down!")
-                    # self.destroy_node()
-                    # rclpy.shutdown()
                     self.finished = True
-                    # Stop timer so no further callbacks are scheduled
                     self.timer.cancel()
 
-    def compute_gradient(self, z_i, s_i):
+    def compute_gradient(self, z_i, s_i, gamma = 0.5):
         z_i_arr = np.array(z_i)
         s_i_arr = np.array(s_i)
         targets = np.array(self.target_location)
-        grads_z = 2 * (0.5 * (z_i_arr - targets) + 0.5 * (z_i_arr - s_i_arr))
-        grads_s = -2 * 0.5 * (z_i_arr - s_i_arr)
-        #print('gradient shapes:', grads_z, grads_s)
+        grads_z = 2 * (gamma * (z_i_arr - targets) + (1 - gamma) * (z_i_arr - s_i_arr))
+        grads_s = -2 * gamma * (z_i_arr - s_i_arr)
         return grads_z, grads_s
     
     def phi(self, z):
@@ -157,12 +152,11 @@ def main():
     rclpy.init()
     anAgent = TheAgent()
     sleep(1)
-    # rclpy.spin(anAgent)
-    # anAgent.destroy_node()
-    # rclpy.shutdown()
     try:
         while rclpy.ok() and not anAgent.finished:
             rclpy.spin_once(anAgent, timeout_sec=0.1)
+    except KeyboardInterrupt:
+        pass
     finally:
         print("Shutting down agent cleanly...")
         anAgent.destroy_node()
