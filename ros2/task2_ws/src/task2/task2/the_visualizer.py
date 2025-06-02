@@ -24,6 +24,8 @@ class Visualizer(Node):
         tgt_flat           = self.get_parameter('target_location').value
         self.targets       = [tgt_flat[i:i+2] for i in range(0, len(tgt_flat), 2)]
 
+        self.finished = False
+
         # Publisher for MarkerArray
         self.pub = self.create_publisher(MarkerArray, '/visualization_topic', 10)
 
@@ -31,12 +33,9 @@ class Visualizer(Node):
         self.k = 0
 
         # Periodic timer callback (every 1 second)
-        self.create_timer(1, self.marker_callback)
+        self.timer = self.create_timer(1, self.marker_callback)
 
-    def marker_callback(self):
-        if self.k > self.max_iter:
-            return  # Stop after the last frame
-
+    def marker_callback(self):        
         m_agents   = MarkerArray()
         m_targets  = MarkerArray()
         m_est_bars = MarkerArray()
@@ -84,6 +83,12 @@ class Visualizer(Node):
         self.get_logger().info(f'Published frame {self.k}')
         self.k += 1
 
+        if self.k > self.max_iter:
+            print("Maximum iteration reached. Shutting down!")
+            self.finished = True
+            # Stop timer so no further callbacks are scheduled
+            self.timer.cancel()
+
     def _make_marker(self, ns: str, mid: int, pos, color):
         m = Marker()
         m.header.frame_id = 'map'
@@ -100,12 +105,19 @@ class Visualizer(Node):
 
 def main():
     rclpy.init()
-    node = Visualizer()
+    aVisualizer = Visualizer()
     try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    rclpy.shutdown()
+        while rclpy.ok() and not aVisualizer.finished:
+            rclpy.spin_once(aVisualizer, timeout_sec=0.1)
+    finally:
+        print("Shutting down visualizer cleanly...")
+        aVisualizer.destroy_node()
+        rclpy.shutdown()
+    # try:
+    #     rclpy.spin(node)
+    # except KeyboardInterrupt:
+    #     pass
+    # rclpy.shutdown()
 
 if __name__ == '__main__':
     main()

@@ -3,55 +3,17 @@
 from launch import LaunchDescription
 from launch_ros.actions import Node
 from ament_index_python.packages import get_package_share_directory
+import numpy as np
 import os
-import numpy as np
-import math
-# from utils.py import create_graph
-
-import networkx as nx
-import numpy as np
-
-def create_graph(NN, topology="erdos", p_er=0.5):
-    if topology == "erdos":
-        while True:
-            G = nx.erdos_renyi_graph(NN, p_er)
-            if nx.is_connected(G):
-                break
-    elif topology == "cycle":
-        G = nx.cycle_graph(NN)
-    elif topology == "path":
-        G = nx.path_graph(NN)
-    elif topology == "star":
-        G = nx.star_graph(NN - 1)
-    else:
-        raise ValueError("Unknown topology type")
-
-    Adj = nx.adjacency_matrix(G).toarray()
-
-    # Metropolis-Hastings weights
-    A = np.zeros((NN, NN))
-    for i in range(NN):
-        for j in range(NN):
-            if Adj[i, j] == 1:
-                A[i, j] = 1 / (1 + max(np.sum(Adj[i]), np.sum(Adj[j])))
-        A[i, i] = 1 - np.sum(A[i])
-    # A is double stochastic
-    return Adj, A, [list(G.neighbors(i)) for i in range(NN)]
-
-def generate_circle_points(center, radius, n_points):
-    cx, cy = center
-    return np.array([
-        (cx + radius * math.cos(2 * math.pi * i / n_points),
-         cy + radius * math.sin(2 * math.pi * i / n_points))
-        for i in range(n_points)
-    ]).tolist()
-
+import sys
+sys.path.append(os.getcwd())
+from utils import create_graph, generate_circle_points
 
 Pippo=False  # Set to True to launch agents, False for visualizer Cambia nel setup.py
 
 N = 2
 d = 2
-max_iter = 80
+max_iter = 10
 alpha = 0.05
 
 A, Adj, neigh = create_graph(N, topology="path", p_er=0.5)
@@ -130,7 +92,8 @@ def generate_launch_description():
                     }
                 ],
                 output="screen",
-                prefix=f'xterm -fa "Monospace" -fs 10 -title "Visualizer" -hold -e',
+                prefix=f"""xterm -fa "Monospace" -fs 10 -title "Visualizer" -e bash -c 'exec "$0" "$@"'""",
+
             )
         )
 

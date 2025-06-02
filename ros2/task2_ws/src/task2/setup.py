@@ -13,7 +13,7 @@ setup(
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
         ('share/' + package_name, glob('launch_folder/param_launch.py')),
-        ("share/" + package_name, glob("resource/rviz_config.rviz")),
+        ('share/' + package_name, glob("resource/rviz_config.rviz")),
     ],
     install_requires=['setuptools'],
     zip_safe=True,

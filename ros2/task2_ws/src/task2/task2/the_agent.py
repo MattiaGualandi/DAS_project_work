@@ -21,9 +21,9 @@ class TheAgent(Node):
         self.max_iters = self.get_parameter("max_iter").value
         self.alpha= self.get_parameter("alpha").value
         
-        
         self.k = 0 # time-stamp parameter, alias, actual istant of time
-        
+        self.finished = False
+
         print(f"Agent {self.agent_id} is ready")
         print(f"My neighbors are: {self.neighbors}")
         print(f"My starting state is: {self.get_parameter('xzero').value}")
@@ -64,6 +64,7 @@ class TheAgent(Node):
 
     def timer_callback(self):
         d = len(self.z0)
+
         if self.k == 0:
             # First istant of time for the current agent (initialization code)
             msg = MsgFloat()
@@ -130,11 +131,13 @@ class TheAgent(Node):
                 self.pub.publish(msg)
                 print(f"Agent {self.agent_id} at time {self.k} has value {self.s_i}")
                 self.k += 1
-
                 if self.k > self.max_iters:
                     print("Maximum iteration reached. Shutting down!")
-                    self.destroy_node()
-                    rclpy.shutdown()
+                    # self.destroy_node()
+                    # rclpy.shutdown()
+                    self.finished = True
+                    # Stop timer so no further callbacks are scheduled
+                    self.timer.cancel()
 
     def compute_gradient(self, z_i, s_i):
         z_i_arr = np.array(z_i)
@@ -154,9 +157,16 @@ def main():
     rclpy.init()
     anAgent = TheAgent()
     sleep(1)
-    rclpy.spin(anAgent)
-    anAgent.destroy_node()
-    rclpy.shutdown()
+    # rclpy.spin(anAgent)
+    # anAgent.destroy_node()
+    # rclpy.shutdown()
+    try:
+        while rclpy.ok() and not anAgent.finished:
+            rclpy.spin_once(anAgent, timeout_sec=0.1)
+    finally:
+        print("Shutting down agent cleanly...")
+        anAgent.destroy_node()
+        rclpy.shutdown()
 
 if __name__ == "__main__":
     main()

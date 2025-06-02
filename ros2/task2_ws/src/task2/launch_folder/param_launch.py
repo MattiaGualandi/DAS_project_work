@@ -1,0 +1,114 @@
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+from ament_index_python.packages import get_package_share_directory
+from launch.actions import RegisterEventHandler, ExecuteProcess
+from launch.event_handlers import OnProcessExit
+import numpy as np
+import os
+import sys
+
+sys.path.append(os.getcwd())
+from utils import create_graph, generate_circle_points
+
+# Static parameters
+N = 7
+d = 2
+max_iter = 100
+alpha = 0.05
+
+A, Adj, neigh = create_graph(N, topology="erdos", p_er=0.5)
+x = np.random.randint(low=0, high=50, size=(N, d))
+package = "task2"
+target_locations = generate_circle_points(center=(0, 0), radius=50, n_points=N)
+flat_target_locations = [int(val) for sublist in target_locations for val in sublist]
+
+def launch_setup(context, *args, **kwargs):
+    mode = LaunchConfiguration("mode").perform(context)
+    node_list = []
+
+    if mode == "agents":
+        # Launch agents
+        for i in range(N):
+            node_list.append(
+                Node(
+                    package=package,
+                    namespace=f"agent_{i}",
+                    executable="generic_agent",
+                    parameters=[{
+                        "id": i,
+                        "neighbors": neigh[i],
+                        "adj_matrix": [float(Adj[i, j]) for j in range(N)],
+                        "target_location": target_locations[i],
+                        "xzero": [int(x[i][j]) for j in range(d)],
+                        "max_iter": max_iter,
+                        "alpha": alpha,
+                    }],
+                    output="screen",
+                    prefix=f"""xterm -fa "Monospace" -fs 10 -title "Agent_{i}" -e bash -c 'exec "$0" "$@"'""",
+                )
+            )
+
+        # Launch reader
+        node_list.append(
+            Node(
+                package=package,
+                namespace="reader",
+                executable="generic_reader",
+                parameters=[{
+                    "ids": list(range(N)),
+                    "max_iter": max_iter,
+                }],
+                output="screen",
+                # You can add xterm prefix if desired
+            )
+        )
+
+    elif mode == "visualizer":
+        # Launch visualizer
+        node_list.append(
+            Node(
+                package=package,
+                namespace="visualizer",
+                executable="generic_visualizer",
+                parameters=[{
+                    "ids": list(range(N)),
+                    "max_iter": max_iter,
+                    "color_agent": [1.0, 0.0, 0.0, 1.0],       # red
+                    "color_target": [0.0, 0.0, 1.0, 1.0],      # blue
+                    "color_est_bar": [0.0, 1.0, 0.0, 1.0],     # green
+                    "color_real_bar": [1.0, 1.0, 1.0, 1.0],    # white
+                    "target_location": flat_target_locations,
+                }],
+                output="screen",
+                prefix=f"""xterm -fa "Monospace" -fs 10 -title "Visualizer" -hold -e""", #bash -c 'exec "$0" "$@"'""",
+            )
+        )
+
+        # Launch RViz
+        rviz_config_dir = get_package_share_directory(package)
+        rviz_config_file = os.path.join(rviz_config_dir, "rviz_config.rviz")
+
+        node_list.append(
+            Node(
+                package="rviz2",
+                executable="rviz2",
+                arguments=["-d", rviz_config_file],
+            )
+        )
+
+    else:
+        raise ValueError(f"Invalid mode: {mode}. Use 'agents' or 'visualizer'.")
+
+    return node_list
+
+def generate_launch_description():
+    return LaunchDescription([
+        DeclareLaunchArgument(
+            'mode',
+            default_value='agents',
+            description='Launch mode: agents or visualizer'
+        ),
+        OpaqueFunction(function=launch_setup)
+    ])
