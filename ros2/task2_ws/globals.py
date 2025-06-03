@@ -1,4 +1,4 @@
-from utils import generate_circle_points
+from utils_ros2 import generate_circle_points
 
 N = 7
 D = 2

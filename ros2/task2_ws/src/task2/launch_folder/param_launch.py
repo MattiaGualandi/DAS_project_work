@@ -8,7 +8,7 @@ import os
 import sys
 
 sys.path.append(os.getcwd())
-from utils import create_graph
+from utils_ros2 import create_graph
 from globals import N, D, MAX_ITER, ALPHA, GAMMA, TARGET_LOCATIONS
 
 package = "task2"

@@ -4,7 +4,7 @@ import numpy as np
 import os
 import sys
 sys.path.append(os.getcwd())
-from utils import aggregative_cost_fcn, phi
+from utils_ros2 import aggregative_cost_fcn, phi
 from globals import N, D, MAX_ITER, GAMMA, TARGET_LOCATIONS
 
 # Load JSON data
