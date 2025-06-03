@@ -8,8 +8,8 @@ np.random.seed(0)
 # Parameters
 NN = 20          # Number of agents and respective targets
 d = 2           # Dimension of the problem
-eps = 1e-13     # Tolerance for convergence
-maxIters = 5000 # Maximum number of iterations
+eps = 1e-7     # Tolerance for convergence
+maxIters = 4000 # Maximum number of iterations
 alpha = 0.005   # Step size
 
 # Generate random targets' locations

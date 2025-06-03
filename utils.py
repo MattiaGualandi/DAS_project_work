@@ -176,10 +176,10 @@ def aggregative_tracking(A, z, cost_fcns , phis, alpha, eps, maxIters):
     # gradient_norm[0] = np.linalg.norm(gradient)    # Norm of the gradient
 
     # Compute values to plot for the first iteration (Centralized)
-    sigma = 1/NN * np.sum(z[0], axis=0)             # Actual Baricenter at iteration 0
+    sigma = np.mean(s[0], axis=0)             # Actual Baricenter at iteration 0
     costs, cost_grad_z_centr, cost_grad_sigma_centr = cost_fcns(z[0], sigma)                # Compute centralized cost and gradients
     cost_centralized[0] = np.sum(costs)             # Cost as the sum of the local costs
-    gradient = cost_grad_z_centr + (1/NN)*phi_grad*np.sum(cost_grad_sigma_centr, axis=0)    # Centralized gradient for the first iteration
+    gradient = cost_grad_z_centr + phi_grad*np.mean(cost_grad_sigma_centr, axis=0)    # Centralized gradient for the first iteration
     gradient_norm[0] = np.linalg.norm(gradient)     # Norm of the gradient
 
     for k in range(maxIters - 1):
@@ -198,17 +198,18 @@ def aggregative_tracking(A, z, cost_fcns , phis, alpha, eps, maxIters):
         # gradient_norm[k + 1] = np.linalg.norm(gradient)
 
         # Compute values to plot (Centralized)
-        sigma = 1/NN * np.sum(z[k + 1], axis=0)             # Actual Baricenter at current iteration
+        sigma = np.mean(phi_new, axis=0)             # Actual Baricenter at current iteration
         costs, cost_grad_z_centr, cost_grad_sigma_centr = cost_fcns(z[k + 1], sigma)                # Compute centralized cost and gradients
         cost_centralized[k + 1] = np.sum(costs)             # Cost as the sum of the local costs
-        gradient = cost_grad_z_centr + (1/NN)*phi_grad_new*np.sum(cost_grad_sigma_centr, axis=0)    # Centralized gradient for the current iteration
+        gradient = cost_grad_z_centr + phi_grad_new*np.mean(cost_grad_sigma_centr, axis=0)    # Centralized gradient for the current iteration
         gradient_norm[k + 1] = np.linalg.norm(gradient)     # Norm of the gradient
 
         # Check for convergence
         if gradient_norm[k + 1] < eps:
             print(f"Converged at iteration {k + 1}")
             # Trim the arrays to the number of iterations
-            cost_distributed = cost_distributed[:k + 2]
+            cost_centralized = cost_centralized[:k + 2]
+            # cost_distributed = cost_distributed[:k + 2]
             gradient_norm = gradient_norm[:k + 2]
             z = z[:k + 2]
             s = s[:k + 2]
