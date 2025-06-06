@@ -2,6 +2,7 @@ import networkx as nx
 import numpy as np
 import math
 
+
 # Function to create communication graph
 def create_graph(NN, topology="erdos", p_er=0.5):
     if topology == "erdos":
@@ -41,8 +42,9 @@ def generate_circle_points(center, radius, n_points):
 
 # Cost function and phi function for aggregative algorithm
 def aggregative_cost_fcn(target_locations, gamma=0.5):
+    ax = target_locations.ndim - 1
     def cost_fcn(zk, sigmas):
-        vals = gamma * np.linalg.norm(zk - target_locations, axis=1)**2 + (1-gamma)* np.linalg.norm(zk - sigmas, axis=1)**2
+        vals = gamma * np.linalg.norm(zk - target_locations, axis=ax)**2 + (1-gamma)* np.linalg.norm(zk - sigmas, axis=ax)**2
         grads_z = 2 * (gamma * (zk - target_locations) + (1-gamma) * (zk - sigmas))
         grads_sigma = -2 * (1-gamma) * (zk - sigmas) 
         return vals, grads_z, grads_sigma

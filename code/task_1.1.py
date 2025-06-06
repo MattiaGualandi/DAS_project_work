@@ -13,7 +13,7 @@ NN = 10             # Number of agents
 d = 2               # Dimension of the problem
 eps = 1e-7          # Tolerance for convergence
 maxIters = 1000     # Maximum number of iterations
-alpha = 0.01        # Step size
+alpha = 0.05        # Step size
 
 # Generate random cost functions parameters
 # Generate random symmetric positive semi-definite matrices for Q
@@ -33,7 +33,7 @@ z_opt = -np.linalg.solve(Qcentr, rcentr).reshape(1, d)  # Centralized optimal so
 cost_opt = quadratic_cost_fcn(Qcentr.reshape(1, d, d), rcentr.reshape(1, d))(z_opt)[0]
 
 # Create graphs and run Gradient Tracking for each topology
-graph_types = ['erdos', 'cycle', 'path', 'star']
+graph_types = ['erdos']
 # graph_types = ['star']
 
 results_cost = {}

@@ -1,8 +1,10 @@
 import rclpy
 from rclpy.node import Node
 from time import sleep
-from std_msgs.msg import Float32MultiArray as MsgFloat
+from std_msgs.msg import Float64MultiArray as MsgFloat
 import numpy as np
+from task2.globals import COMUNICATION_RATE as CR
+from task2.utils_ros2 import aggregative_cost_fcn, phi
 
 class TheAgent(Node):
     def __init__(self):
@@ -21,10 +23,15 @@ class TheAgent(Node):
         self.max_iters = self.get_parameter("max_iter").value
         self.alpha= self.get_parameter("alpha").value
         self.gamma = self.get_parameter("gamma").value
-        
+
+        # Importing cost function
+        self.agg_cost_fcn = aggregative_cost_fcn(np.array(self.target_location), self.gamma)
+        self.phi = phi
+
         self.k = 0 # time-stamp parameter, alias, actual istant of time
         self.finished = False
 
+    
         print(f"Agent {self.agent_id} is ready")
         print(f"My neighbors are: {self.neighbors}")
         print(f"My starting state is: {self.get_parameter('xzero').value}")
@@ -36,8 +43,8 @@ class TheAgent(Node):
         # Notice: as soon as new data is published, all currently active subscribers are notified with that data
         self.pub = self.create_publisher(MsgFloat, f"/topic_{self.agent_id}", 10)
 
-        # Creating the timer (to make recurrent in time the agent behavior)
-        self.timer = self.create_timer(1, self.timer_callback)
+        # Create a one-shot timer to run a function once after spinning starts
+        self.startup_timer = self.create_timer(CR, self.timer_callback)
 
         # Creating the subscribers (to receive data from all the neighbors)
         # Subscribing to the topic associated to each neighbor, named "/topic_{neighbor_id}"
@@ -64,14 +71,12 @@ class TheAgent(Node):
         self.received_data[j].append(msg_j)
 
     def timer_callback(self):
-        d = len(self.z0)
-
         if self.k == 0:
             # First istant of time for the current agent (initialization code)
             msg = MsgFloat()
-            self.z_i = self.z0
+            self.z_i = np.array(self.z0)
             self.s_i = self.phi(self.z_i)[0]
-            self.v_i = self.compute_gradient(self.z_i, self.s_i, self.gamma)[1]
+            self.v_i = self.agg_cost_fcn(self.z_i, self.s_i)[2]
             msg.data = np.concatenate((
             [float(self.agent_id), float(self.k)],
             self.z_i,
@@ -81,72 +86,64 @@ class TheAgent(Node):
 
             self.pub.publish(msg)
             self.k += 1
+
         else:
-            # Waiting for all the neighbors to send their data in association to the same istant of time
-            # self.received_data[j][0][0] is the time-stamp of the first (alias oldtest, still non popped) data received from the j-th neighbor
-            # self.received_data[j][0][1] is the related value
-            # print('received data:', self.received_data)
-            time_stamps = [False for _ in range(len(self.neighbors))]
-           
-            while not all(time_stamps):
-                time_stamps = [self.received_data[j][0][0] == self.k - 1 if (self.received_data.get(j) and len(self.received_data[j][0]) > 0) else False
-                               for j in self.neighbors]
+            time_stamps = [self.received_data[j][0][0] == self.k - 1 if (len(self.received_data[j]) > 0) else False for j in self.neighbors]
 
             if all(time_stamps):
-                z_old = self.z_i.copy()
-                s_old = self.s_i.copy()
-                v_old = self.v_i.copy()
-                s_j_sum = np.zeros((d,), dtype=float)
-                v_j_sum = np.zeros((d,), dtype=float)
-                
-                for j in self.neighbors:
-                    data = self.received_data[j].pop(0)
-                    z_j = np.array(data[1 : 1+d])
-                    s_j = np.array(data[1+d : 1+2*d])
-                    v_j = np.array(data[1+2*d : 1+3*d])
-                    
-                    s_j_sum += self.neighbors_weights[j] * s_j
-                    v_j_sum += self.neighbors_weights[j] * v_j
-
-                grad_z_old, grad_s_old=self.compute_gradient(z_old, s_old, self.gamma)
-                phi_old, grad_phi_old=self.phi(z_old)
-
-                self.z_i = z_old - self.alpha * (grad_z_old + grad_phi_old*v_old)
-                phi_new, _=self.phi(self.z_i)
-                self.s_i = s_j_sum + phi_new - phi_old
-
-                grad_z_new, grad_s_new=self.compute_gradient(self.z_i, self.s_i, self.gamma)
-                self.v_i = v_j_sum + grad_s_new - grad_s_old
-
-                msg = MsgFloat()
-
-                msg.data = np.concatenate((
-                [float(self.agent_id), float(self.k)],
-                self.z_i,
-                self.s_i,
-                self.v_i
-                )).tolist()
-
-                self.pub.publish(msg)
-                print(f"Agent {self.agent_id} at time {self.k} has value {self.s_i}")
+                self.gradient_tracking()
+                self.time_stamps = {j: False for j in self.neighbors}
                 self.k += 1
-                if self.k > self.max_iters:
+                if self.k > self.max_iters - 1 :
                     print("Maximum iteration reached. Shutting down!")
                     self.finished = True
-                    self.timer.cancel()
 
-    def compute_gradient(self, z_i, s_i, gamma = 0.5):
-        z_i_arr = np.array(z_i)
-        s_i_arr = np.array(s_i)
-        targets = np.array(self.target_location)
-        grads_z = 2 * (gamma * (z_i_arr - targets) + (1 - gamma) * (z_i_arr - s_i_arr))
-        grads_s = -2 * gamma * (z_i_arr - s_i_arr)
-        return grads_z, grads_s
-    
-    def phi(self, z):
-        z_arr = np.array(z, dtype=float)
-        grad = np.ones_like(z)
-        return z_arr, grad
+    def gradient_tracking(self):
+        # This function is called when all the neighbors have sent their data
+        # It computes the new value of the agent, based on the received data
+        # and the current state of the agent
+        
+        # Note: this function is called only if all the neighbors have sent their data
+        # at the same time-stamp (k-1)
+        d = len(self.z_i)  # Dimension of the state vector
+
+        z_old = self.z_i.copy()
+        s_old = self.s_i.copy()
+        v_old = self.v_i.copy()
+        s_j_sum = np.zeros((d,), dtype=float)
+        v_j_sum = np.zeros((d,), dtype=float)
+        
+        for j in self.neighbors:
+            data = self.received_data[j].pop(0)
+            z_j = np.array(data[1 : 1+d])
+            s_j = np.array(data[1+d : 1+2*d])
+            v_j = np.array(data[1+2*d : 1+3*d])
+            
+            s_j_sum += self.neighbors_weights[j] * s_j
+            v_j_sum += self.neighbors_weights[j] * v_j
+
+        _ , grad_z_old, grad_s_old=self.agg_cost_fcn(z_old, s_old)
+        phi_old, grad_phi_old=self.phi(z_old)
+
+        self.z_i = z_old - self.alpha * (grad_z_old + grad_phi_old*v_old)
+        phi_new, _=self.phi(self.z_i)
+        self.s_i = s_j_sum + phi_new - phi_old
+
+        _ , grad_z_new, grad_s_new=self.agg_cost_fcn(self.z_i, self.s_i)
+        self.v_i = v_j_sum + grad_s_new - grad_s_old
+
+        msg = MsgFloat()
+        print(f"Agent {self.agent_id} at time {self.k} estimates baricenter at {self.s_i}")
+
+        msg.data = np.concatenate((
+        [float(self.agent_id), float(self.k)],
+        self.z_i,
+        self.s_i,
+        self.v_i
+        )).tolist()
+
+        self.pub.publish(msg)
+        print(f"Agent {self.agent_id} at time {self.k} estimates baricenter at {self.s_i}")
 
 def main():
     rclpy.init()

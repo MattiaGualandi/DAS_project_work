@@ -5,11 +5,10 @@ from launch_ros.actions import Node
 from ament_index_python.packages import get_package_share_directory
 import numpy as np
 import os
-import sys
+from task2.utils_ros2 import create_graph
+from task2.globals import N, D, MAX_ITER, ALPHA, GAMMA, TARGET_LOCATIONS
 
-sys.path.append(os.getcwd())
-from utils_ros2 import create_graph
-from globals import N, D, MAX_ITER, ALPHA, GAMMA, TARGET_LOCATIONS
+np.random.seed(0)  # For reproducibility
 
 package = "task2"
 
@@ -68,7 +67,7 @@ def launch_setup(context, *args, **kwargs):
                     "max_iter": max_iter,
                 }],
                 output="screen",
-                # You can add xterm prefix if desired
+                prefix=f"""xterm -hold -fa "Monospace" -fs 10 -title "Reader" -e bash -c 'exec "$0" "$@"'""",
             )
         )
 

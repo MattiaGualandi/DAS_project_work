@@ -2,6 +2,9 @@ import rclpy
 from rclpy.node import Node
 from visualization_msgs.msg import Marker, MarkerArray
 import os, json
+from task2.globals import COMUNICATION_RATE as CR
+from task2.utils_ros2 import phi
+import numpy as np
 
 class Visualizer(Node):
     def __init__(self):
@@ -32,59 +35,55 @@ class Visualizer(Node):
         # Iteration index
         self.k = 0
 
-        # Periodic timer callback (every 1 second)
-        self.timer = self.create_timer(1, self.marker_callback)
+        # Periodic timer callback
+        self.timer = self.create_timer(CR, self.marker_callback)
 
     def marker_callback(self):        
-        m_agents   = MarkerArray()
-        m_targets  = MarkerArray()
-        m_est_bars = MarkerArray()
-        m_real_bars = MarkerArray()
+        m_frame   = MarkerArray()
+        m_agents = []
+        m_targets = []
+        m_est_bars = []
 
         z=[]
-
         for i in self.ids:
             # save the current position of the agent
             z.append(self.agents_data[f'{i}']['z'][self.k])
 
             # Agent marker
             agent_m = self._make_marker(ns='agent', mid=i,
-                                        pos=self.agents_data[f'{i}']['z'][self.k],
+                                        pos=z[-1],
                                         color=self.color_agent)
-            m_agents.markers.append(agent_m)
+            m_agents.append(agent_m)
 
             # Target marker
             target_m = self._make_marker(ns='target', mid=i,
                                          pos=self.targets[i],
                                          color=self.color_target)
-            m_targets.markers.append(target_m)
+            m_targets.append(target_m)
 
             # Estimated barycenter marker
             est_m = self._make_marker(ns='bary_est', mid=i,
                                       pos=self.agents_data[f'{i}']['s'][self.k],
                                       color=self.color_est_bar)
-            m_est_bars.markers.append(est_m)
+            m_est_bars.append(est_m)
 
         # Compute barycenter position
-        barycenter = [sum(coord) / len(z) for coord in zip(*z)]
+        barycenter = np.mean(phi(np.array(z))[0], axis=0)
 
         # Real barycenter marker
-        real_m = self._make_marker(ns='bary_real', mid=i,
+        m_real_bar = self._make_marker(ns='bary_real', mid=i,
                                     pos=barycenter,
                                     color=self.color_real_bar, 
                                     size = 2.55)
-        m_real_bars.markers.append(real_m)
+        m_frame.markers = m_agents + m_targets + m_est_bars + [m_real_bar]
 
-        # Publish all marker arrays
-        self.pub.publish(m_agents)
-        self.pub.publish(m_targets)
-        self.pub.publish(m_est_bars)
-        self.pub.publish(m_real_bars)
+        # Publish frame with all markers
+        self.pub.publish(m_frame)
 
         self.get_logger().info(f'Published iteration {self.k}')
         self.k += 1
 
-        if self.k > self.max_iter:
+        if self.k > self.max_iter -1 :
             print("Maximum iteration reached. Shutting down!")
             self.finished = True
             self.timer.cancel()

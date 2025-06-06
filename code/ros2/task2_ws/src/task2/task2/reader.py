@@ -1,6 +1,6 @@
 import rclpy
 from rclpy.node import Node
-from std_msgs.msg import Float32MultiArray as MsgFloat
+from std_msgs.msg import Float64MultiArray as MsgFloat
 import os
 import json
 import numpy as np
@@ -42,8 +42,9 @@ class Reader(Node):
         self.history[i]["s"].append(s_i.tolist())
         self.history[i]["v"].append(v_i.tolist())
 
-        if k == self.max_iters:
+        if k == self.max_iters-1:
             self.finished_agents.add(i)
+            self.get_logger().info(f"Agent {i} finished")
 
         if len(self.finished_agents) == len(self.agent_ids):
             self.save_to_file()

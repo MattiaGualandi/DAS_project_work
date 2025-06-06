@@ -116,12 +116,13 @@ def localization_cost_fcn(d_T, p):
         return cost, grad
     return cost_fcn
 
-def simulate_localization(positions, targets, estimates):
+def simulate_localization(positions, targets, estimates, topology):
     iterations, N, _ = estimates.shape
     T, d = targets.shape
     estimates_unpacked = estimates.reshape((iterations, N, T, d))
 
     fig, ax = plt.subplots(figsize=(8, 6))
+    fig.suptitle(f"Animation for {topology} Topology", fontsize=16)
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
 
@@ -218,15 +219,7 @@ def aggregative_tracking(A, z, cost_fcns , phis, alpha, eps, maxIters):
 
 
 def simulate_aggregative(positions, targets, estimates, topology):
-    """
-    Visualizes the evolution of agent positions, their estimates of the barycenter, 
-    and the true barycenter over time.
-    
-    Parameters:
-    - positions: (iterations, N, 2) array of agent positions over time.
-    - targets: (T, 2) array of fixed target positions (plotted but not used for dynamics).
-    - estimates: (iterations, N, 2) array of barycenter estimates by each agent over time.
-    """
+
     iterations, N, _ = estimates.shape
     _, _, d = positions.shape
 

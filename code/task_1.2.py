@@ -9,8 +9,8 @@ np.random.seed(0)
 NN = 21         # Number of agents
 TT = 3          # Number of targets
 d = 2           # Dimension of the problem
-eps = 1e-20     # Tolerance for convergence
-maxIters = 1000 # Maximum number of iterations
+eps = 1e-10     # Tolerance for convergence
+maxIters = 10000 # Maximum number of iterations
 alpha = 0.01    # Step size
 
 # Generate random agents' and targets' locations
@@ -26,7 +26,7 @@ sigma = 0.01  # standard deviation of noise
 noisy_distance_matrix, distance_matrix = create_distance_matrix(robot_location, target_location, mu, sigma)
 
 # Create localization cost functions for each agent
-loc_cost_fcns = localization_cost_fcn(noisy_distance_matrix, robot_location)  # Vectorized cost function for all agents
+loc_cost_fcns = localization_cost_fcn(distance_matrix, robot_location)  # Vectorized cost function for all agents
 
 # Find the optimal solution for performance comparison
 cost_opt = np.sum(localization_cost_fcn(distance_matrix, robot_location)(target_location.reshape(1, TT, d))[0])
@@ -85,4 +85,4 @@ for topo in graph_types:
     plt.tight_layout(rect=[0, 0, 1, 0.95])  # Adjust layout to fit the title
     plt.show()
 
-    simulate_localization(robot_location, target_location, results_z[topo])
+    simulate_localization(robot_location, target_location, results_z[topo], topo)

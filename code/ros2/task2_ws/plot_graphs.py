@@ -1,11 +1,8 @@
 import json
 import matplotlib.pyplot as plt
 import numpy as np
-import os
-import sys
-sys.path.append(os.getcwd())
-from utils_ros2 import aggregative_cost_fcn, phi
-from globals import N, D, MAX_ITER, GAMMA, TARGET_LOCATIONS
+from task2.utils_ros2 import aggregative_cost_fcn, phi
+from task2.globals import N, D, MAX_ITER, GAMMA, TARGET_LOCATIONS
 
 # Load JSON data
 with open('aggregated_data.json', 'r') as f:
@@ -14,7 +11,7 @@ with open('aggregated_data.json', 'r') as f:
 # Get relevant parameters
 N = N
 d = D
-max_iters = MAX_ITER + 1
+max_iters = MAX_ITER
 target_locations = TARGET_LOCATIONS
 gamma = GAMMA
 
@@ -37,7 +34,7 @@ costs_all = np.zeros((max_iters))
 grads_all = np.zeros((max_iters))
 
 # Define the aggregative cost function
-agg_cost_fcn = aggregative_cost_fcn(target_locations, gamma = gamma)
+agg_cost_fcn = aggregative_cost_fcn(np.array(target_locations), gamma = gamma)
 
 for k in range(max_iters):
     # Compute values to plot (Centralized)
