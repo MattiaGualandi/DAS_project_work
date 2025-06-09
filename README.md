@@ -24,6 +24,7 @@ The `report.pdf` provides a structured overview of the project, including:
 - Visualizations and performance metrics
 
 The `report/` folder contains all source files (LaTeX, images, diagrams) used to generate the final report.
+Consider that the file, without any extension, inside the `report/` folder, should be downloaded and renamed with .zip extension to be loaded as a project on LaTeX editor.
 
 ---
 
