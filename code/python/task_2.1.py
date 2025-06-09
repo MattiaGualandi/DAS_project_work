@@ -9,8 +9,8 @@ np.random.seed(0)
 NN = 20          # Number of agents and respective targets
 d = 2           # Dimension of the problem
 eps = 1e-7     # Tolerance for convergence
-maxIters = 4000 # Maximum number of iterations
-alpha = 0.005   # Step size
+maxIters = 6000 # Maximum number of iterations
+alpha = 0.003   # Step size
 
 # Generate random targets' locations
 # target_location = np.random.uniform(size=(NN, d))

@@ -6,12 +6,12 @@ from utils import create_graph, gradient_tracking, localization_cost_fcn, simula
 np.random.seed(0)
 
 # Parameters
-NN = 21         # Number of agents
+NN = 20         # Number of agents
 TT = 3          # Number of targets
 d = 2           # Dimension of the problem
-eps = 1e-10     # Tolerance for convergence
-maxIters = 10000 # Maximum number of iterations
-alpha = 0.01    # Step size
+eps = 1e-7     # Tolerance for convergence
+maxIters = 20000 # Maximum number of iterations
+alpha = 0.003    # Step size
 
 # Generate random agents' and targets' locations
 robot_location = np.random.uniform(size=(NN, d))

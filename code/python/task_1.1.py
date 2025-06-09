@@ -9,11 +9,11 @@ import matplotlib.pyplot as plt
 np.random.seed(0)
 
 # Parameters
-NN = 10             # Number of agents
+NN = 20             # Number of agents
 d = 2               # Dimension of the problem
 eps = 1e-7          # Tolerance for convergence
-maxIters = 1000     # Maximum number of iterations
-alpha = 0.05        # Step size
+maxIters = 20000     # Maximum number of iterations
+alpha = 0.01        # Step size
 
 # Generate random cost functions parameters
 # Generate random symmetric positive semi-definite matrices for Q
