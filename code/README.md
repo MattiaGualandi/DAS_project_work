@@ -55,7 +55,7 @@ Tasks 1.1, 1.2, and 2.1 are implemented in Python.
 ---
 
 ### How to run it:
-To run them you need to download the "python" folder located inside the "code" folder and open it in your editor.
+To run them you need to download the "python" folder and open it in your editor.
 From there, you can run all the python files.
 
 
