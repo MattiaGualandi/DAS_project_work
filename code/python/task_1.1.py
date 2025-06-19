@@ -1,107 +1,95 @@
-#Task 1.1
-# Gradient Tracking on Different Topologies
-
-from utils import create_graph, quadratic_cost_fcn, gradient_tracking
+# Task 1.1 - Gradient Tracking on Different Topologies
+from utils import build_custom_graph, make_quadratic_cost, run_gradient_tracking
 import numpy as np
-import networkx as nx
 import matplotlib.pyplot as plt
 
 np.random.seed(0)
 
-# Parameters
-NN = 20             # Number of agents
-d = 2               # Dimension of the problem
-eps = 1e-7          # Tolerance for convergence
-maxIters = 20000     # Maximum number of iterations
-alpha = 0.01        # Step size
+# === Problem Setup ===
+# Set simulation parameters for distributed quadratic optimization
+num_agents = 15
+state_dim = 2
+convergence_tol = 1e-7
+max_iterations = 5000
+step_size = 0.01
 
-# Generate random cost functions parameters
-# Generate random symmetric positive semi-definite matrices for Q
-Q = np.zeros((NN, d, d))
-for i in range(NN):
-    QA = np.random.uniform(size=(d, d))           # Random matrix
-    Q[i] = QA.T @ QA                              # Ensure positive semi-definite
-    r = np.random.normal(0,1,size=(NN, d))        # Linear cost vector
+# Generate random quadratic cost parameters for each agent
+Q_matrices = np.zeros((num_agents, state_dim, state_dim))
+for idx in range(num_agents):
+    rand_mat = np.random.uniform(size=(state_dim, state_dim))
+    Q_matrices[idx] = rand_mat.T @ rand_mat
+r_vectors = np.random.normal(0, 1, size=(num_agents, state_dim))
 
-# Create cost functions for each agent
-quad_cost_fcns = quadratic_cost_fcn(Q, r)  # Vectorized cost function for all agents
+# Create the distributed quadratic cost function (agent-wise)
+cost_fns = [make_quadratic_cost(Q_matrices[i], r_vectors[i]) for i in range(num_agents)]
 
-# Find the optimal solution for performance comparison
-Qcentr = np.sum(Q, axis=0)  # Centralized Q matrix
-rcentr = np.sum(r, axis=0)  # Reshape rcentr to be a column vector
-z_opt = -np.linalg.solve(Qcentr, rcentr).reshape(1, d)  # Centralized optimal solution
-cost_opt = quadratic_cost_fcn(Qcentr.reshape(1, d, d), rcentr.reshape(1, d))(z_opt)[0]
+# Compute centralized optimal solution for comparison
+Q_central = np.sum(Q_matrices, axis=0)
+r_central = np.sum(r_vectors, axis=0)
+z_opt = -np.linalg.solve(Q_central, r_central)
+cost_opt = make_quadratic_cost(Q_central, r_central)(z_opt)[0]
 
-# Create graphs and run Gradient Tracking for each topology
-graph_types = ['erdos']
-# graph_types = ['star']
-
+graph_types = ['small_world']
+#graph_types = ['small_world', 'complete', 'barabasi', 'random_regular']
 results_cost = {}
 results_consensus_error = {}
 results_gradient = {}
 results_z = {}
 
-for topology in graph_types:
-    print(f"Running Gradient Tracking on {topology} graph...")
+# === Run Distributed Gradient Tracking for Each Graph Topology ===
+for graph_type in graph_types:
+    print(f"Running Gradient Tracking on {graph_type} graph...")
+    # Initialize agent state trajectories
+    z_traj = np.zeros((max_iterations, num_agents, state_dim))
+    z_traj[0] = np.random.rand(num_agents, state_dim)
+    # Build the network graph and get the weight matrix
+    _, weight_matrix = build_custom_graph(num_agents, graph_type)
+    # Run the distributed gradient tracking algorithm
+    cost_hist, grad_hist, z_traj = run_gradient_tracking(weight_matrix, z_traj, cost_fns, step_size, convergence_tol, max_iterations)
+    # Store results for analysis
+    results_cost[graph_type] = cost_hist
+    results_gradient[graph_type] = grad_hist
+    z_avg = np.mean(z_traj, axis=1)
+    results_consensus_error[graph_type] = np.linalg.norm(z_traj - z_avg[:, None, :], axis=2)
+    results_z[graph_type] = z_traj
 
-    z = np.zeros((maxIters, NN, d))             # Allocate z for all iterations and set initial value to zero
-    z[0] = np.random.rand(NN, d)                # Random initial value for z
-    cost_distributed = np.zeros(maxIters)       # Allocate cost for all iterations
-
-    Adj, A = create_graph(NN, topology)         # Create the graph and adjacency matrix
-
-    # Run Gradient Tracking
-    cost_distributed, cost_gradient, z = gradient_tracking(A, z, quad_cost_fcns, alpha, eps, maxIters)
-
-    #Compute and save relevant metrics
-    results_cost[topology] = cost_distributed
-    results_gradient[topology] = cost_gradient
-    z_avg = np.mean(z, axis=1)
-    results_consensus_error[topology] = np.linalg.norm(z - z_avg[:, None, :], axis=2)
-    results_z[topology] = z
-
-# Plotting for each topology
-for topo in graph_types:
-    print(f"Plotting results for {topo} topology...")
-
+# === Plot Results for Each Topology ===
+for graph_type in graph_types:
+    print(f"Plotting results for {graph_type} topology...")
     fig, axes = plt.subplots(2, 2, figsize=(14, 10))
-    fig.suptitle(f"Results for {topo} Topology", fontsize=16)
-
-    # Plot the evolution of the cost
-    axes[0, 0].semilogy(results_cost[topo] - cost_opt, label="Distributed Cost")
-    axes[0, 0].set_title("Cost Difference Evolution")
+    fig.suptitle(f"Results for {graph_type} Topology", fontsize=16, color='#2a3f5f')
+    # Plot the evolution of the cost difference
+    axes[0, 0].semilogy(results_cost[graph_type] - cost_opt, label="Distributed Cost", color='#1f77b4', linewidth=2)
+    axes[0, 0].set_title("Cost Difference Evolution", color='#1f77b4')
     axes[0, 0].set_xlabel("Iterations")
     axes[0, 0].set_ylabel("Cost difference (log scale)")
     axes[0, 0].legend()
-    axes[0, 0].grid(True)
-
+    axes[0, 0].grid(True, linestyle='--', alpha=0.6)
     # Plot the evolution of the gradient norm
-    axes[0, 1].semilogy(results_gradient[topo], label="Gradient Norm")
-    axes[0, 1].set_title("Gradient Norm Evolution")
+    axes[0, 1].semilogy(results_gradient[graph_type], label="Gradient Norm", color='#ff7f0e', linewidth=2)
+    axes[0, 1].set_title("Gradient Norm Evolution", color='#ff7f0e')
     axes[0, 1].set_xlabel("Iterations")
     axes[0, 1].set_ylabel("Gradient Norm (log scale)")
     axes[0, 1].legend()
-    axes[0, 1].grid(True)
-
-    # Plot the evolution of z for each component
-    for component in range(d):  # Iterate over each dimension of z
-        for i in range(NN):  # Iterate over each agent
-            axes[1, 0].plot(results_z[topo][:, i, component], label=f"Agent {i}, Component {component}" if i == 0 else "")
-        axes[1, 0].axhline(y=z_opt[:,component], color='r', linestyle='--', label=f"z_opt[{component}]" if i == NN - 1 else "")
-    axes[1, 0].set_title("Evolution of z Components")
+    axes[0, 1].grid(True, linestyle='--', alpha=0.6)
+    # Plot the evolution of z for each component and agent
+    colors = plt.cm.viridis(np.linspace(0, 1, num_agents))
+    for comp in range(state_dim):
+        for agent in range(num_agents):
+            axes[1, 0].plot(results_z[graph_type][:, agent, comp], label=f"Agent {agent}, Comp {comp}" if agent == 0 else "", color=colors[agent], alpha=0.7)
+        axes[1, 0].axhline(y=z_opt[comp], color='r', linestyle='--', label=f"z_opt[{comp}]" if agent == num_agents - 1 else "")
+    axes[1, 0].set_title("Evolution of z Components", color='#2ca02c')
     axes[1, 0].set_xlabel("Iterations")
     axes[1, 0].set_ylabel("z Value")
-    axes[1, 0].legend()
-    axes[1, 0].grid(True)
-
-    # Plot the consensus error
-    for i in range(NN):
-        axes[1, 1].semilogy(results_consensus_error[topo][:, i], label=f"Agent {i}")
-    axes[1, 1].set_title("Consensus Error Evolution")
+    axes[1, 0].legend(loc='upper right', fontsize='small', ncol=2)
+    axes[1, 0].grid(True, linestyle='--', alpha=0.6)
+    # Plot the consensus error for each agent
+    for agent in range(num_agents):
+        axes[1, 1].semilogy(results_consensus_error[graph_type][:, agent], label=f"Agent {agent}", color=colors[agent], alpha=0.7)
+    axes[1, 1].set_title("Consensus Error Evolution", color='#d62728')
     axes[1, 1].set_xlabel("Iterations")
     axes[1, 1].set_ylabel("||z_i - z_avg||")
-    axes[1, 1].legend()
-    axes[1, 1].grid(True)
-
-    plt.tight_layout(rect=[0, 0, 1, 0.95])  # Adjust layout to fit the title
+    axes[1, 1].legend(loc='upper right', fontsize='small', ncol=2)
+    axes[1, 1].grid(True, linestyle='--', alpha=0.6)
+    plt.tight_layout(rect=[0, 0, 1, 0.95])
     plt.show()

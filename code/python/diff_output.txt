@@ -1,0 +1,516 @@
+7,31c7,10
+< # Build a connected graph and return adjacency and Metropolis-Hastings weights
+< # Supports: small_world, complete, barabasi, random_regular
+< def build_custom_graph(num_nodes, graph_type="small_world", **kwargs):
+<     if graph_type == "small_world":
+<         # Watts-Strogatz small-world graph
+<         k = kwargs.get('k', 4)
+<         p = kwargs.get('p', 0.3)
+<         while True:
+<             graph = nx.watts_strogatz_graph(num_nodes, k, p)
+<             if nx.is_connected(graph):
+<                 break
+<     elif graph_type == "complete":
+<         # Complete graph
+<         graph = nx.complete_graph(num_nodes)
+<     elif graph_type == "barabasi":
+<         # Barabasi-Albert scale-free graph
+<         graph = nx.barabasi_albert_graph(num_nodes, kwargs.get('m', 2))
+<     elif graph_type == "random_regular":
+<         # Find a valid degree d so that num_nodes * d is even
+<         for d_try in range(2, num_nodes, 1):
+<             if (num_nodes * d_try) % 2 == 0:
+<                 d = d_try
+<                 break
+<         else:
+<             raise ValueError(f"Cannot find valid degree for random_regular with num_nodes={num_nodes}")
+---
+> # Functions Task 1.1
+> 
+> def create_graph(NN, topology="erdos", p_er=0.5):
+>     if topology == "erdos":
+33,34c12,13
+<             graph = nx.random_regular_graph(d, num_nodes)
+<             if nx.is_connected(graph):
+---
+>             G = nx.erdos_renyi_graph(NN, p_er)
+>             if nx.is_connected(G):
+35a15,20
+>     elif topology == "cycle":
+>         G = nx.cycle_graph(NN)
+>     elif topology == "path":
+>         G = nx.path_graph(NN)
+>     elif topology == "star":
+>         G = nx.star_graph(NN - 1)
+37,54c22
+<         raise ValueError("Unknown graph type")
+<     adjacency = nx.adjacency_matrix(graph).toarray()
+<     weights = np.zeros((num_nodes, num_nodes))
+<     for i in range(num_nodes):
+<         for j in range(num_nodes):
+<             if adjacency[i, j] == 1:
+<                 weights[i, j] = 1 / (1 + max(np.sum(adjacency[i]), np.sum(adjacency[j])))
+<         weights[i, i] = 1 - np.sum(weights[i])
+<     return adjacency, weights
+< 
+< # Quadratic cost and gradient for a single agent (not vectorized)
+< def make_quadratic_cost(Q_matrix, r_vector):
+<     def cost_fn(z_var):
+<         # Compute local quadratic cost for this agent
+<         cost = 0.5 * z_var @ Q_matrix @ z_var + r_vector @ z_var
+<         grad = Q_matrix @ z_var + r_vector
+<         return cost, grad
+<     return cost_fn
+---
+>         raise ValueError("Unknown topology type")
+56,105c24,81
+< # Distributed gradient tracking (agent-wise, with per-agent cost functions)
+< def run_gradient_tracking(weight_matrix, state_traj, cost_fns, step_size, tol, max_steps):
+<     num_agents = weight_matrix.shape[0]
+<     flat_dim = state_traj.shape[2]
+<     state_dim = 2
+<     if flat_dim == state_dim:
+<         # Quadratic case: each agent's state is (2,)
+<         def get_agent_state(z):
+<             return z
+<     elif flat_dim % state_dim == 0:
+<         # Localization case: each agent's state is (num_targets * 2,)
+<         num_targets = flat_dim // state_dim
+<         def get_agent_state(z):
+<             return z.reshape(num_targets, state_dim)
+<     else:
+<         raise ValueError("State dimension is not compatible with 2D targets or quadratic.")
+<     cost_history = np.zeros(max_steps)
+<     grad_state = np.zeros_like(state_traj)
+<     grad_norms = np.zeros(max_steps)
+<     costs = np.zeros(num_agents)
+<     # Initial cost and gradient for each agent
+<     for i in range(num_agents):
+<         agent_state = get_agent_state(state_traj[0, i])
+<         costs[i], grad = cost_fns[i](agent_state)
+<         grad_state[0, i] = grad
+<     cost_history[0] = np.sum(costs)
+<     grad_norms[0] = np.linalg.norm(np.sum(grad_state[0], axis=0))
+<     for t in range(max_steps - 1):
+<         costs_new = np.zeros(num_agents)
+<         grad_new = np.zeros_like(grad_state[t])
+<         grad_old = np.zeros_like(grad_state[t])
+<         # Single loop for all per-agent computations
+<         for i in range(num_agents):
+<             # Update z for agent i
+<             state_traj[t + 1, i] = np.dot(weight_matrix[i], state_traj[t]) - step_size * grad_state[t, i]
+<             # Compute new cost and gradient for agent i
+<             agent_state_new = get_agent_state(state_traj[t + 1, i])
+<             agent_state_old = get_agent_state(state_traj[t, i])
+<             costs_new[i], grad_new[i] = cost_fns[i](agent_state_new)
+<             _, grad_old[i] = cost_fns[i](agent_state_old)
+<         # Update gradient estimate for each agent (can be done in same loop, but kept separate for clarity)
+<         for i in range(num_agents):
+<             grad_state[t + 1, i] = np.dot(weight_matrix[i], grad_state[t]) + grad_new[i] - grad_old[i]
+<         cost_history[t + 1] = np.sum(costs_new)
+<         grad_norms[t + 1] = np.linalg.norm(np.sum(grad_new, axis=0))
+<         if grad_norms[t + 1] < tol:
+<             print(f"Converged at step {t + 1}")
+<             cost_history = cost_history[:t + 2]
+<             grad_norms = grad_norms[:t + 2]
+<             state_traj = state_traj[:t + 2]
+---
+>     Adj = nx.adjacency_matrix(G).toarray()
+> 
+>     # Metropolis-Hastings weights
+>     A = np.zeros((NN, NN))
+>     for i in range(NN):
+>         for j in range(NN):
+>             if Adj[i, j] == 1:
+>                 A[i, j] = 1 / (1 + max(np.sum(Adj[i]), np.sum(Adj[j])))
+>         A[i, i] = 1 - np.sum(A[i])
+>     # A is double stochastic
+>     return Adj, A 
+> 
+> def quadratic_cost_fcn(QQ, rr):
+>     def cost_fcn(zz):
+>         zQz = np.einsum('ni,nij,nj->n', zz, QQ, zz)
+>         rz = np.einsum('ni,ni->n', rr, zz)
+>         val = 0.5 * zQz + rz
+> 
+>         grad = np.einsum('nij,nj->ni', QQ, zz) + rr
+>         return val, grad
+>     return cost_fcn
+> 
+> def gradient_tracking(A, z, cost_fcns, alpha, eps, maxIters):
+> 
+>     # A is the adjacency matrix of the graph
+>     # z is the initialized state of the agents
+>     # cost_fcn is a list of cost functions for each agent
+>     # alpha is the step size for the gradient descent
+>     # eps is the convergence threshold
+>     # maxIters is the maximum number of iterations for the algorithm
+> 
+>     NN = A.shape[0]
+> 
+>     cost_distributed = np.zeros(maxIters)       # Allocate cost for all iterations
+>     s = np.zeros_like(z)                        # Allocate s for all iterations 
+>     gradient_norms = np.zeros(maxIters)         # Allocate gradient norms for all iterations
+> 
+>     costs, s[0] = cost_fcns(z[0])               # Initialize s and cost for the first iteration
+>     cost_distributed[0] = np.sum(costs)         # Cost as the sum of the local costs
+>     gradient_norms[0] = np.linalg.norm(np.sum(s[0], axis=0))  # Norm of the sum of the local gradients
+> 
+>     for k in range(maxIters - 1):
+>         # Update z 
+>         z[k + 1] = A @ z[k] - alpha * s[k]
+>         # Update s
+>         costs, grad_new = cost_fcns(z[k + 1])
+>         _, grad_old = cost_fcns(z[k])
+>         s[k + 1] = A @ s[k] + grad_new - grad_old
+>         # Compute values to plot
+>         cost_distributed[k+1] = np.sum(costs)                   # Cost as the sum of the local costs
+>         gradient_sum = np.sum(grad_new, axis=0)                 # Gradient for the current iteration as the sum of the local gradients
+>         gradient_norms[k + 1] = np.linalg.norm(gradient_sum)    # Norm of the sum of the local gradients
+>         # Check for convergence
+>         if gradient_norms[k + 1] < eps:
+>             print(f"Converged at iteration {k + 1}")
+>             cost_distributed = cost_distributed[:k + 2]  # Trim the cost array to the number of iterations
+>             gradient_norms = gradient_norms[:k + 2]
+>             z = z[:k + 2]
+107c83,94
+<     return cost_history, grad_norms, state_traj
+---
+>     return cost_distributed, gradient_norms, z
+> 
+> # Functions Task 1.2
+> 
+> def create_distance_matrix(robot_location, target_location, mu, sigma):
+>     NN, _ = robot_location.shape
+>     TT, _ = target_location.shape
+>     noisy_distance_matrix = np.zeros((NN, TT))
+>     distance_matrix = np.zeros((NN, TT))
+>     for i in range(NN):
+>         for j in range(TT):
+>             distance_matrix[i, j] = np.linalg.norm(robot_location[i] - target_location[j])
+109,125c96,107
+< # Compute noisy and true distance matrices between agents and targets
+< def compute_noisy_distances(agent_pos, target_pos, noise_mean, noise_std):
+<     num_agents, _ = agent_pos.shape
+<     num_targets, _ = target_pos.shape
+<     noisy_dist = np.zeros((num_agents, num_targets))
+<     true_dist = np.zeros((num_agents, num_targets))
+<     for i in range(num_agents):
+<         for j in range(num_targets):
+<             true_dist[i, j] = np.linalg.norm(agent_pos[i] - target_pos[j])
+<     noise = np.random.normal(loc=noise_mean, scale=noise_std, size=(num_agents, num_targets))
+<     noisy_dist = true_dist + noise
+<     return noisy_dist, true_dist
+< 
+< # Localization cost and gradient for a single agent (not vectorized)
+< def make_localization_cost(dist_row, agent_pos):
+<     def cost_fn(z_var):
+<         # z_var is (num_targets, dim)
+---
+>     # Add noise to the distance matrix
+>     noise = np.random.normal(loc=mu, scale=sigma, size=(NN, TT))
+> 
+>     noisy_distance_matrix = distance_matrix + noise 
+> 
+>     return noisy_distance_matrix, distance_matrix
+> 
+> def localization_cost_fcn(d_T, p):
+>     def cost_fcn(zz):
+>         NN, d = p.shape
+>         NN, TT = d_T.shape
+>         zz = zz.reshape(zz.shape[0], TT, d)
+127,129c109,112
+<         grad = np.zeros_like(z_var)
+<         for j in range(z_var.shape[0]):
+<             residual = dist_row[j]**2 - np.linalg.norm(z_var[j] - agent_pos)**2
+---
+>         grad = np.zeros((NN, TT, d))
+> 
+>         for j in range(TT):
+>             residual = d_T[:,j]**2 - np.linalg.norm(zz[:, j] - p, axis=1)**2
+131,132c114,115
+<             grad[j] = -4 * residual * (z_var[j] - agent_pos)
+<         grad = grad.reshape(-1)
+---
+>             grad[:, j] = -4 * residual.reshape(-1, 1) * (zz[:, j] - p)
+>         grad = grad.reshape(NN, TT*d)
+134c117,122
+<     return cost_fn
+---
+>     return cost_fcn
+> 
+> def simulate_localization(positions, targets, estimates, topology):
+>     iterations, N, _ = estimates.shape
+>     T, d = targets.shape
+>     estimates_unpacked = estimates.reshape((iterations, N, T, d))
+136,140d123
+< # Animate the evolution of agent target estimates in localization
+< def animate_localization(agent_pos, target_pos, est_traj, graph_label):
+<     num_steps, num_agents, _ = est_traj.shape
+<     num_targets, dim = target_pos.shape
+<     est_unpacked = est_traj.reshape((num_steps, num_agents, num_targets, dim))
+142c125
+<     fig.suptitle(f"Animation for {graph_label} Topology", fontsize=16, color='#2a3f5f')
+---
+>     fig.suptitle(f"Animation for {topology} Topology", fontsize=16)
+145,148c128,135
+<     agent_plot, = ax.plot(agent_pos[:, 0], agent_pos[:, 1], 'o', color='#d62728', label='Agents', markersize=8)
+<     target_plot, = ax.plot(target_pos[:, 0], target_pos[:, 1], 's', color='#2ca02c', label='True Targets', markersize=10)
+<     colors = plt.cm.viridis(np.linspace(0, 1, num_targets))
+<     est_scatter = [ax.plot([], [], 'o', color=colors[i], alpha=0.5, label=f'Est. Target {i+1}')[0] for i in range(num_targets)]
+---
+> 
+>     # Plot fixed positions
+>     agents_plot, = ax.plot(positions[:, 0], positions[:, 1], 'ro', label='Robots')
+>     targets_plot, = ax.plot(targets[:, 0], targets[:, 1], 'ks', label='True Targets')
+> 
+>     # Create one scatter plot per target estimate
+>     estimate_scatter = [ax.plot([], [], 'bo', alpha=0.5, label=f'Est. Target {i+1}')[0] for i in range(T)]
+> 
+150,155c137,143
+<         for t in range(num_targets):
+<             est_t = est_unpacked[frame, :, t, :]
+<             est_scatter[t].set_data(est_t[:, 0], est_t[:, 1])
+<         ax.set_title(f"Iteration {frame}", color='#2a3f5f')
+<         return est_scatter
+<     ani = FuncAnimation(fig, update, frames=range(0, num_steps, 5), interval=10, blit=False, repeat=False)
+---
+>         for t in range(T):
+>             estimates_t = estimates_unpacked[frame, :, t, :]  # (N, 2)
+>             estimate_scatter[t].set_data(estimates_t[:, 0], estimates_t[:, 1])
+>         ax.set_title(f"Iteration {frame}")
+>         return estimate_scatter
+> 
+>     ani = FuncAnimation(fig, update, frames=range(0, iterations, 5), interval=10, blit=False, repeat=False)
+157c145
+<     plt.grid(True, linestyle='--', alpha=0.6)
+---
+>     plt.grid(True)
+160,226c148,216
+< # Aggregative cost and gradients for a single agent (not vectorized)
+< def make_aggregative_cost(target_pos, mix_param=0.5):
+<     def cost_fn(z_var, barycenter):
+<         # z_var and barycenter are (dim,)
+<         cost = mix_param * np.linalg.norm(z_var - target_pos)**2 + (1-mix_param) * np.linalg.norm(z_var - barycenter)**2
+<         grad_agent = 2 * (mix_param * (z_var - target_pos) + (1-mix_param) * (z_var - barycenter))
+<         grad_bary = -2 * (1-mix_param) * (z_var - barycenter)
+<         return cost, grad_agent, grad_bary
+<     return cost_fn
+< 
+< # Identity mapping for aggregative tracking, per agent
+< def make_identity_phi():
+<     def phi(z_var):
+<         return z_var, np.ones_like(z_var)
+<     return phi
+< 
+< # Distributed aggregative tracking (agent-wise, with per-agent cost/phi functions)
+< def run_aggregative_tracking(weight_matrix, state_traj, cost_fns, phi_fns, step_size, tol, max_steps):
+<     num_agents = weight_matrix.shape[0]
+<     phi_state = np.zeros_like(state_traj)
+<     v_state = np.zeros_like(state_traj)
+<     grad_norms = np.zeros(max_steps)
+<     cost_history = np.zeros(max_steps)
+<     phi_grad = np.zeros_like(state_traj[0])
+<     # Initial phi, cost, and gradients for each agent
+<     for i in range(num_agents):
+<         phi_state[0, i], phi_grad[i] = phi_fns[i](state_traj[0, i])
+<     costs = np.zeros(num_agents)
+<     grad_agent_0 = np.zeros_like(state_traj[0])
+<     v_state[0] = np.zeros_like(state_traj[0])
+<     for i in range(num_agents):
+<         costs[i], grad_agent_0[i], v_state[0, i] = cost_fns[i](state_traj[0, i], phi_state[0, i])
+<     cost_history[0] = np.sum(costs)
+<     grad = grad_agent_0 + phi_grad * np.mean(v_state[0], axis=0)
+<     grad_norms[0] = np.linalg.norm(grad)
+<     for t in range(max_steps - 1):
+<         phi_old = np.zeros_like(state_traj[0])
+<         phi_grad_old = np.zeros_like(state_traj[0])
+<         grad_agent_old = np.zeros_like(state_traj[0])
+<         grad_bary_old = np.zeros_like(state_traj[0])
+<         # Single loop for all per-agent computations
+<         for i in range(num_agents):
+<             phi_old[i], phi_grad_old[i] = phi_fns[i](state_traj[t, i])
+<             _, grad_agent_old[i], grad_bary_old[i] = cost_fns[i](state_traj[t, i], phi_state[t, i])
+<             # Gradient step using local and barycenter information
+<             state_traj[t + 1, i] = state_traj[t, i] - step_size * (grad_agent_old[i] + v_state[t, i] * phi_grad_old[i])
+<         phi_new = np.zeros_like(state_traj[0])
+<         phi_grad_new = np.zeros_like(state_traj[0])
+<         grad_agent_new = np.zeros_like(state_traj[0])
+<         grad_bary_new = np.zeros_like(state_traj[0])
+<         costs = np.zeros(num_agents)
+<         # Single loop for all per-agent computations
+<         for i in range(num_agents):
+<             phi_new[i], phi_grad_new[i] = phi_fns[i](state_traj[t + 1, i])
+<             phi_state[t + 1, i] = np.dot(weight_matrix[i], phi_state[t]) + phi_new[i] - phi_old[i]
+<             costs[i], grad_agent_new[i], grad_bary_new[i] = cost_fns[i](state_traj[t + 1, i], phi_state[t + 1, i])
+<             v_state[t + 1, i] = np.dot(weight_matrix[i], v_state[t]) + grad_bary_new[i] - grad_bary_old[i]
+<         barycenter = np.mean(phi_new, axis=0)
+<         grad = grad_agent_new + phi_grad_new * np.mean(grad_bary_new, axis=0)
+<         cost_history[t + 1] = np.sum(costs)
+<         grad_norms[t + 1] = np.linalg.norm(grad)
+<         if grad_norms[t + 1] < tol:
+<             print(f"Converged at step {t + 1}")
+<             cost_history = cost_history[:t + 2]
+<             grad_norms = grad_norms[:t + 2]
+<             state_traj = state_traj[:t + 2]
+<             phi_state = phi_state[:t + 2]
+---
+> # Functions Task 2.1
+> 
+> def aggregative_cost_fcn(target_locations, gamma=0.5):
+>     def cost_fcn(zk, sigmas):
+>         vals = gamma * np.linalg.norm(zk - target_locations, axis=1)**2 + (1-gamma)* np.linalg.norm(zk - sigmas, axis=1)**2
+>         grads_z = 2 * (gamma * (zk - target_locations) + (1-gamma) * (zk - sigmas))
+>         grads_sigma = -2 * (1-gamma) * (zk - sigmas) 
+>         return vals, grads_z, grads_sigma
+>     return cost_fcn
+> 
+> def phi(z):
+>     vals = z
+>     grads = np.ones_like(z)
+>     return vals, grads
+> 
+> def aggregative_tracking(A, z, cost_fcns , phis, alpha, eps, maxIters):
+>     NN = A.shape[0]
+>     s = np.zeros_like(z)                    # Allocate s for all iterations
+>     v = np.zeros_like(z)                    # Allocate v for all iterations
+>     # cost_distributed = np.zeros(maxIters)   # Allocate cost for all iterations
+>     gradient_norm = np.zeros(maxIters)      # Allocate gradient norms for all iterations
+>     cost_centralized = np.zeros(maxIters)   # Allocate cost for all iterations
+> 
+>     s[0], phi_grad = phis(z[0])                     # Initialize s with the contribution of z[0] to sigma estimate
+>     costs, grad_z_0, v[0] = cost_fcns(z[0], s[0])   # Initialize cost and v with the gradient respect to sigma of the cost function at z[0] and s[0]
+>     
+>     # # Compute values to plot for the first iteration (Distributed estimations)
+>     # cost_distributed[0] = np.sum(costs)             # Cost as the sum of the local costs
+>     # gradient = grad_z_0 + phi_grad * v[0]           # Gradient for the first iteration
+>     # gradient_norm[0] = np.linalg.norm(gradient)    # Norm of the gradient
+> 
+>     # Compute values to plot for the first iteration (Centralized)
+>     sigma = np.mean(s[0], axis=0)             # Actual Baricenter at iteration 0
+>     costs, cost_grad_z_centr, cost_grad_sigma_centr = cost_fcns(z[0], sigma)                # Compute centralized cost and gradients
+>     cost_centralized[0] = np.sum(costs)             # Cost as the sum of the local costs
+>     gradient = cost_grad_z_centr + phi_grad*np.mean(cost_grad_sigma_centr, axis=0)    # Centralized gradient for the first iteration
+>     gradient_norm[0] = np.linalg.norm(gradient)     # Norm of the gradient
+> 
+>     for k in range(maxIters - 1):
+>         # Compute values for update
+>         phi_old, phi_grad_old = phis(z[k])
+>         _, cost_grad_z_old, cost_grad_sigma_old = cost_fcns(z[k], s[k])
+>         # Update z, s, v, phi and cost
+>         z[k + 1] = z[k] - alpha * (cost_grad_z_old + v[k]*phi_grad_old)
+>         phi_new, phi_grad_new = phis(z[k + 1])
+>         s[k + 1] = A @ s[k] + phi_new - phi_old
+>         cost_new, cost_grad_z_new, cost_grad_sigma_new = cost_fcns(z[k + 1], s[k + 1])
+>         v[k + 1] = A @ v[k] + cost_grad_sigma_new - cost_grad_sigma_old
+>         # # Compute values to plot (Distributed estimations)
+>         # cost_distributed[k + 1] = np.sum(cost_new)              
+>         # gradient = cost_grad_z_new + phi_grad_new * v[k + 1]    #v[k + 1] tends to 1/NN* np.sum(cost_grad_sigma_new, axis=0) 
+>         # gradient_norm[k + 1] = np.linalg.norm(gradient)
+> 
+>         # Compute values to plot (Centralized)
+>         sigma = np.mean(phi_new, axis=0)             # Actual Baricenter at current iteration
+>         costs, cost_grad_z_centr, cost_grad_sigma_centr = cost_fcns(z[k + 1], sigma)                # Compute centralized cost and gradients
+>         cost_centralized[k + 1] = np.sum(costs)             # Cost as the sum of the local costs
+>         gradient = cost_grad_z_centr + phi_grad_new*np.mean(cost_grad_sigma_centr, axis=0)    # Centralized gradient for the current iteration
+>         gradient_norm[k + 1] = np.linalg.norm(gradient)     # Norm of the gradient
+> 
+>         # Check for convergence
+>         if gradient_norm[k + 1] < eps:
+>             print(f"Converged at iteration {k + 1}")
+>             # Trim the arrays to the number of iterations
+>             cost_centralized = cost_centralized[:k + 2]
+>             # cost_distributed = cost_distributed[:k + 2]
+>             gradient_norm = gradient_norm[:k + 2]
+>             z = z[:k + 2]
+>             s = s[:k + 2]
+228c218,224
+<     return cost_history, grad_norms, state_traj, phi_state
+---
+>     return cost_centralized, gradient_norm, z, s    #cost_distributed
+> 
+> 
+> def simulate_aggregative(positions, targets, estimates, topology):
+> 
+>     iterations, N, _ = estimates.shape
+>     _, _, d = positions.shape
+230,233d225
+< # Animate the evolution of agent and barycenter estimates
+< def animate_aggregative(agent_traj, target_pos, bary_traj, graph_label):
+<     num_steps, num_agents, _ = bary_traj.shape
+<     _, _, dim = agent_traj.shape
+235c227
+<     fig.suptitle(f"Animation for {graph_label} Topology", fontsize=16, color='#2a3f5f')
+---
+>     fig.suptitle(f"Animation for {topology} Topology", fontsize=16)
+238,241c230,236
+<     agent_plot, = ax.plot([], [], 'o', color='#d62728', label='Agents', markersize=8)
+<     target_plot, = ax.plot(target_pos[:, 0], target_pos[:, 1], 's', color='#2ca02c', label='True Targets', markersize=10)
+<     bary_plot, = ax.plot([], [], 'o', color='#1f77b4', alpha=0.5, label='Barycenters', markersize=8)
+<     true_bary_plot, = ax.plot([], [], '*', color='#ff7f0e', markersize=16, label='True Barycenter')
+---
+> 
+>     # Initial plots
+>     agents_plot, = ax.plot([], [], 'ro', label='Robots')
+>     targets_plot, = ax.plot(targets[:, 0], targets[:, 1], 'ks', label='True Targets')
+>     estimates_plot, = ax.plot([], [], 'bo', alpha=0.5, label='Est. Barycenters')
+>     true_bary_plot, = ax.plot([], [], 'g*', markersize=12, label='True Barycenter')
+> 
+243c238,239
+<         if frame >= num_steps:
+---
+>         
+>         if frame >= iterations:
+245,253c241,252
+<         agent_frame = agent_traj[frame]
+<         bary_frame = bary_traj[frame]
+<         true_bary = agent_frame.mean(axis=0)
+<         agent_plot.set_data(agent_frame[:, 0], agent_frame[:, 1])
+<         bary_plot.set_data(bary_frame[:, 0], bary_frame[:, 1])
+<         true_bary_plot.set_data([true_bary[0]], [true_bary[1]])
+<         ax.set_title(f"Iteration {frame}", color='#2a3f5f')
+<         return agent_plot, bary_plot, true_bary_plot
+<     ani = FuncAnimation(fig, update, frames=range(0, num_steps, 5), interval=50, blit=False, repeat=False)
+---
+> 
+>         pos_frame = positions[frame]             # (N, 2)
+>         est_frame = estimates[frame]             # (N, 2)
+>         true_barycenter = pos_frame.mean(axis=0) # (2,)
+> 
+>         agents_plot.set_data(pos_frame[:, 0], pos_frame[:, 1])
+>         estimates_plot.set_data(est_frame[:, 0], est_frame[:, 1])
+>         true_bary_plot.set_data([true_barycenter[0]], [true_barycenter[1]])
+>         ax.set_title(f"Iteration {frame}")
+>         return agents_plot, estimates_plot, true_bary_plot
+> 
+>     ani = FuncAnimation(fig, update, frames=range(0, iterations, 5), interval=50, blit=False, repeat=False)
+255c254
+<     plt.grid(True, linestyle='--', alpha=0.6)
+---
+>     plt.grid(True)
+258,271c257,264
+< # Generate points roughly on a circle, but with random perturbation
+< def make_circle_points(center_pt, rad, num_pts):
+<     cx, cy = center_pt
+<     points = []
+<     for i in range(num_pts):
+<         angle = 2 * np.pi * i / num_pts
+<         # Add a small random perturbation to the radius
+<         r = rad + np.random.normal(0, rad * 0.08)
+<         # Add a small random perturbation to the angle
+<         angle += np.random.normal(0, 0.08)
+<         x = cx + r * np.cos(angle)
+<         y = cy + r * np.sin(angle)
+<         points.append((x, y))
+<     return np.array(points)
+\ No newline at end of file
+---
+> 
+> def generate_circle_points(center, radius, n_points):
+>     cx, cy = center
+>     return np.array([
+>         (cx + radius * math.cos(2 * math.pi * i / n_points),
+>          cy + radius * math.sin(2 * math.pi * i / n_points))
+>         for i in range(n_points)
+>     ])
+\ No newline at end of file
