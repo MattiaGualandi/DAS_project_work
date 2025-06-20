@@ -1,7 +1,7 @@
 import numpy as np
 import networkx as nx
 import matplotlib.pyplot as plt
-from utils import create_graph, gradient_tracking, localization_cost_fcn, simulate_localization, create_distance_matrix
+from utils_old import create_graph, gradient_tracking, localization_cost_fcn, simulate_localization, create_distance_matrix
 
 np.random.seed(0)
 
@@ -27,10 +27,8 @@ noisy_distance_matrix, distance_matrix = create_distance_matrix(robot_location, 
 
 # Create localization cost functions for each agent
 
-##
 # Put the noisy distance matrix in the first argument to use the noisy measurements
-loc_cost_fcns = localization_cost_fcn(noisy_distance_matrix, distance_matrix, robot_location)  # Vectorized cost function for all agents
-##
+loc_cost_fcns = localization_cost_fcn(noisy_distance_matrix, robot_location)  # Vectorized cost function for all agents
 
 # Find the optimal solution for performance comparison
 cost_opt = np.sum(localization_cost_fcn(distance_matrix, robot_location)(target_location.reshape(1, TT, d))[0])

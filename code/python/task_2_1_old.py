@@ -1,7 +1,7 @@
 import numpy as np
 import networkx as nx
 import matplotlib.pyplot as plt
-from utils import create_graph, gradient_tracking, aggregative_cost_fcn, aggregative_tracking, phi, generate_circle_points, simulate_aggregative
+from utils_old import create_graph, gradient_tracking, aggregative_cost_fcn, aggregative_tracking, phi, generate_circle_points, simulate_aggregative
 
 np.random.seed(0)
 

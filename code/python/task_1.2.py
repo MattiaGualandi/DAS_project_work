@@ -1,6 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
-from utils import build_custom_graph, run_gradient_tracking, make_localization_cost, animate_localization, compute_noisy_distances
+from utils import build_custom_graph, run_gradient_tracking, make_localization_cost, animate_localization, compute_distances, plot_all_losses_and_gradients
 
 np.random.seed(0)
 
@@ -9,9 +9,9 @@ np.random.seed(0)
 num_agents = 20
 num_targets = 3
 state_dim = 2
-convergence_tol = 1e-20
-max_iterations = 5000
-step_size = 0.01
+convergence_tol = 1e-7
+max_iterations = 20000
+step_size = 0.003
 
 # Generate random agent and target positions
 agent_positions = np.random.uniform(size=(num_agents, state_dim))
@@ -22,19 +22,15 @@ noise_mean = 0
 noise_std = 0.01
 
 # Compute noisy and true distance matrices for all agent-target pairs
-noisy_distances, true_distances = compute_noisy_distances(agent_positions, target_positions, noise_mean, noise_std)
+noisy_distances, true_distances = compute_distances(agent_positions, target_positions, noise_mean, noise_std)
 
 # Create the distributed localization cost function (agent-wise)
-cost_fns = [make_localization_cost(noisy_distances[i], agent_positions[i]) for i in range(num_agents)]
+cost_fns = make_localization_cost(noisy_distances, agent_positions)
 
 # Compute centralized optimal solution for comparison
-z_opt = np.tile(target_positions, (num_agents, 1, 1))
-cost_opt = 0.0
-for i in range(num_agents):
-    cost_opt += cost_fns[i](z_opt[i])[0]
+cost_opt = np.sum(make_localization_cost(true_distances, agent_positions)(target_positions.reshape(1, num_targets, state_dim))[0])
 
-graph_types = ['small_world']
-#graph_types = ['small_world', 'complete', 'barabasi', 'random_regular']
+graph_types = ['erdos', 'cycle', 'path', 'star']
 
 results_cost = {}
 results_consensus_error = {}
@@ -59,26 +55,8 @@ for graph_type in graph_types:
     results_z[graph_type] = z_traj
 
 # === Plot Results for Each Topology ===
+plot_all_losses_and_gradients(results_cost, results_gradient, graph_types, cost_opt, plot_type=2)
+  
 for graph_type in graph_types:
-    print(f"Plotting results for {graph_type} topology...")
-    fig, axes = plt.subplots(1, 2, figsize=(14, 5))
-    fig.suptitle(f"Results for {graph_type} Topology", fontsize=16, color='#2a3f5f')
-    # Plot the evolution of the cost
-    axes[0].semilogy(abs(results_cost[graph_type]), label="Distributed Cost", color='#1f77b4', linewidth=2)
-    axes[0].axhline(y=cost_opt, color='r', linestyle='--', label="Centralized Optimal Cost")
-    axes[0].set_title("Cost Evolution", color='#1f77b4')
-    axes[0].set_xlabel("Iterations")
-    axes[0].set_ylabel("Cost (log scale)")
-    axes[0].legend()
-    axes[0].grid(True, linestyle='--', alpha=0.6)
-    # Plot the evolution of the gradient norm
-    axes[1].semilogy(results_gradient[graph_type], label="Gradient Norm", color='#ff7f0e', linewidth=2)
-    axes[1].set_title("Gradient Norm Evolution", color='#ff7f0e')
-    axes[1].set_xlabel("Iterations")
-    axes[1].set_ylabel("Gradient Norm (log scale)")
-    axes[1].legend()
-    axes[1].grid(True, linestyle='--', alpha=0.6)
-    plt.tight_layout(rect=[0, 0, 1, 0.95])
-    plt.show()
     # Animate the evolution of the agents' state estimates
     animate_localization(agent_positions, target_positions, results_z[graph_type], graph_type)

@@ -1,7 +1,7 @@
 #Task 1.1
 # Gradient Tracking on Different Topologies
 
-from utils import create_graph, quadratic_cost_fcn, gradient_tracking
+from utils_old import create_graph, quadratic_cost_fcn, gradient_tracking
 import numpy as np
 import networkx as nx
 import matplotlib.pyplot as plt
