@@ -1,6 +1,8 @@
+from matplotlib.pylab import axes
 import networkx as nx
 import numpy as np
 import math
+import matplotlib.pyplot as plt
 
 
 # Function to create communication graph
@@ -51,6 +53,27 @@ def aggregative_cost_fcn(target_locations, gamma=0.5):
     return cost_fcn
 
 def phi(z):
-    vals = z
-    grads = np.ones_like(z)
-    return vals, grads
+    return z, np.ones_like(z)
+
+def plot_loss_and_gradient(results_cost, results_gradient):
+
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+
+    # Plot cost evolution 
+    axes[0].semilogy(results_cost, label="Centralized Cost", color='blue', linewidth=2)
+    axes[0].set_title("Cost over Iterations")
+    axes[0].set_xlabel("Iterations")
+    axes[0].set_ylabel("Cost")
+    axes[0].grid(True)
+    axes[0].legend()
+
+    # Plot gradient norm evolution
+    axes[1].semilogy(results_gradient, label="Centralized Gradient Norm", color='orange', linewidth=2)
+    axes[1].set_title("Gradient Norm over Iterations")
+    axes[1].set_xlabel("Iterations")
+    axes[1].set_ylabel("Gradient Norm")
+    axes[1].grid(True)
+    axes[1].legend()
+
+    plt.tight_layout()
+    plt.show()

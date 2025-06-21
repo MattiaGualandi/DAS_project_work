@@ -1,13 +1,12 @@
-# Task 1.1 - Gradient Tracking on Different Topologies
-from utils import build_custom_graph, make_quadratic_cost, run_gradient_tracking, plot_all_losses_and_gradients
+# Task 1.1– Distributed consensus optimization
 import numpy as np
 import matplotlib.pyplot as plt
-
 np.random.seed(0)
+from utils import make_quadratic_cost, build_custom_graph, run_gradient_tracking, plot_all_losses_and_gradients
 
 # === Problem Setup ===
-# Set simulation parameters for distributed quadratic optimization
-num_agents = 30
+# Set simulation parameters for distributed optimization
+num_agents = 20
 state_dim = 2
 convergence_tol = 1e-7
 max_iterations = 30000

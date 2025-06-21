@@ -1,7 +1,7 @@
 import json
 import matplotlib.pyplot as plt
 import numpy as np
-from task2.utils_ros2 import aggregative_cost_fcn, phi
+from task2.utils_ros2 import aggregative_cost_fcn, phi, plot_loss_and_gradient
 from task2.globals import N, D, MAX_ITER, GAMMA, TARGET_LOCATIONS
 
 # Load JSON data
@@ -50,24 +50,4 @@ for k in range(max_iters):
 iterations = np.arange(max_iters)
 
 # Plot cost and gradient norm history
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
-
-# Cost Plot
-ax1.semilogy(iterations, costs_all, label="Centralized Cost")
-ax1.set_title("Cost over Iterations")
-ax1.set_xlabel("Iteration")
-ax1.set_ylabel("Cost")
-ax1.grid(True)
-ax1.legend()
-
-# Gradient Norm Plot
-ax2.semilogy(iterations, grads_all, label="Centralized Gradient Norm")
-ax2.set_title("Gradient Norm over Iterations")
-ax2.set_xlabel("Iteration")
-ax2.set_ylabel("Gradient Norm")
-ax2.grid(True)
-ax2.legend()
-
-plt.tight_layout()
-plt.show()
-
+plot_loss_and_gradient(costs_all, grads_all)

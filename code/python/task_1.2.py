@@ -1,8 +1,7 @@
+#  Task 1.2– Cooperative multi-robot target localization
 import numpy as np
-import matplotlib.pyplot as plt
-from utils import build_custom_graph, run_gradient_tracking, make_localization_cost, animate_localization, compute_distances, plot_all_losses_and_gradients
-
 np.random.seed(0)
+from utils import compute_distances, make_localization_cost, build_custom_graph, run_gradient_tracking, plot_all_losses_and_gradients, animate_localization
 
 # === Problem Setup ===
 # Set simulation parameters for distributed localization

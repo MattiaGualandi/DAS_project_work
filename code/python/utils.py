@@ -2,7 +2,6 @@ import numpy as np
 import networkx as nx
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
-import math
 
 #Function task 1.1
 
@@ -46,7 +45,7 @@ def make_quadratic_cost(Q_matrix, r_vector):
         return L, G
     return cost_quad_fn
 
-# Distributed gradient tracking (agent-wise, with per-agent cost functions)
+# Distributed gradient tracking
 def initialize_tracking_states(cost_functions, initial_z):
     initial_costs, initial_grads = cost_functions(initial_z)
     total_cost = np.sum(initial_costs)
@@ -98,7 +97,7 @@ def plot_all_losses_and_gradients(results_cost, results_gradient, graph_types, c
 
     axes[0].set_title("Cost over Iterations")
     axes[0].set_xlabel("Iterations")
-    axes[0].set_ylabel("Cost - Cost Optimal")
+    axes[0].set_ylabel("Cost")
     axes[0].grid(True)
     axes[0].legend()
 
@@ -129,9 +128,8 @@ def compute_distances(agent_pos, target_pos, noise_mean, noise_std):
     noisy_dist = true_dist + noise
     return noisy_dist, true_dist
 
-# Localization cost and gradient for a single agent (not vectorized)
+# Localization cost and gradient for a single agent
 def make_localization_cost(target_dist, agent_pos):
-
     def cost_function(z):
         agent_num, dim = agent_pos.shape
         agent_num, target_num = target_dist.shape
@@ -147,7 +145,6 @@ def make_localization_cost(target_dist, agent_pos):
         grad = grad.reshape(agent_num, target_num * dim)
         return cost, grad
     return cost_function
-
 
 # Animate the evolution of agent target estimates in localization
 def animate_localization(agent_pos, target_pos, est_traj, graph_label):
@@ -200,60 +197,64 @@ def make_aggregative_cost(target_pos, balance_param=0.5):
 def phi(z_var):
     return z_var, np.ones_like(z_var)
 
-# Distributed aggregative tracking (agent-wise, with per-agent cost/phi functions)
-def initialize_aggregative_states(z0, phis, cost_fcns):
-    s0, phi_grad = phis(z0)
-    costs, grad_z0, v0 = cost_fcns(z0, s0)
-    return s0, v0, phi_grad, grad_z0
+# Distributed aggregative tracking
+def initialize_aggregative_states(z0, cost_fcns):
+    s0, phi_grad = phi(z0)                     # Initialize s with the contribution of z[0] to sigma estimate
+    costs, grad_z_0, v0 = cost_fcns(z0, s0)     # Initialize cost and v with the gradient respect to sigma of the cost function at z[0] and s[0]
+    return s0, v0, costs, phi_grad, grad_z_0
 
-def compute_centralized_gradient(z_k, phis, cost_fcns):
-    phi_k, phi_grad_k = phis(z_k)
-    sigma = np.mean(phi_k, axis=0)
-    costs, grad_z_centr, grad_sigma_centr = cost_fcns(z_k, sigma)
-    gradient = grad_z_centr + phi_grad_k * np.mean(grad_sigma_centr, axis=0)
-    return np.sum(costs), gradient, phi_k, phi_grad_k, grad_sigma_centr
+def plot_values_distributed(costs, grad_zk, phi_grad, vk):
+    cost_distributed_k = np.sum(costs)             # Cost as the sum of the local costs
+    gradient = grad_zk + phi_grad * vk             # Gradient for the first iteration
+    gradient_norm_k = np.linalg.norm(gradient)
+    return cost_distributed_k, gradient_norm_k
 
-def update_aggregative_states(k, A, z, s, v, phis, cost_fcns, alpha):
-    phi_old, phi_grad_old = phis(z[k])
-    _, grad_z_old, grad_sigma_old = cost_fcns(z[k], s[k])
+def plot_values_centralized(phi_k, cost_fcns,z_k, phi_grad):
+    sigma = np.mean(phi_k, axis=0)             # Actual Baricenter at iteration 0
+    costs, cost_grad_z_centr, cost_grad_sigma_centr = cost_fcns(z_k, sigma)                # Compute centralized cost and gradients
+    cost_centralized_k = np.sum(costs)             # Cost as the sum of the local costs
+    gradient = cost_grad_z_centr + phi_grad*np.mean(cost_grad_sigma_centr, axis=0)    # Centralized gradient for the first iteration
+    gradient_norm_k = np.linalg.norm(gradient)     # Norm of the gradient
+    return cost_centralized_k, gradient_norm_k
 
-    z[k + 1] = z[k] - alpha * (grad_z_old + v[k] * phi_grad_old)
+def update_aggregative_states(A, z_k, s_k, v_k, cost_fcns, alpha):
+    phi_old, phi_grad_old = phi(z_k)
+    _, cost_grad_z_old, cost_grad_sigma_old = cost_fcns(z_k, s_k)
+    
+    z_k_1 = z_k - alpha * (cost_grad_z_old + v_k*phi_grad_old)
+    phi_new, phi_grad_new = phi(z_k_1)
+    s_k_1 = A @ s_k + phi_new - phi_old
+    cost_new, cost_grad_z_new, cost_grad_sigma_new = cost_fcns(z_k_1, s_k_1)
+    v_k_1 = A @ v_k + cost_grad_sigma_new - cost_grad_sigma_old
 
-    phi_new, _ = phis(z[k + 1])
-    s[k + 1] = A @ s[k] + phi_new - phi_old
+    return z_k_1, s_k_1, v_k_1, phi_new, phi_grad_new, cost_new, cost_grad_z_new
 
-    _, _, grad_sigma_new = cost_fcns(z[k + 1], s[k + 1])
-    v[k + 1] = A @ v[k] + grad_sigma_new - grad_sigma_old
-
-    return z, s, v
-
-def run_aggregative_tracking(A, z, cost_fcns, phis, alpha, eps, maxIters):
-    NN = A.shape[0]
+def run_aggregative_tracking(A, z, cost_fcns, alpha, eps, maxIters):
     s = np.zeros_like(z)
-    v = np.zeros_like(z)
-    gradient_norm = np.zeros(maxIters)
-    cost_centralized = np.zeros(maxIters)
+    v = np.zeros_like(z)   
+    gradient_norm_history = np.zeros(maxIters)
+    cost_history = np.zeros(maxIters)
 
-    s[0], v[0], phi_grad, grad_z_0 = initialize_aggregative_states(z[0], phis, cost_fcns)
-    cost_centralized[0], gradient, _, _, _ = compute_centralized_gradient(z[0], phis, cost_fcns)
-    gradient_norm[0] = np.linalg.norm(gradient)
+    s[0], v[0], costs, phi_grad, grad_z_0 = initialize_aggregative_states(z[0], cost_fcns)
+    #cost_history[0], gradient_norm_history[0] = plot_values_distributed(costs, grad_z_0, phi_grad, v[0])
+    cost_history[0], gradient_norm_history[0] = plot_values_centralized(s[0], cost_fcns, z[0], phi_grad)
 
     for k in range(maxIters - 1):
-        z, s, v = update_aggregative_states(k, A, z, s, v, phis, cost_fcns, alpha)
+        # Update z, s, v, phi, cost and grad
+        z[k+1], s[k+1], v[k+1], phi_new, phi_grad_new, cost_new, cost_grad_z_new = update_aggregative_states(A, z[k], s[k], v[k], cost_fcns, alpha)
 
-        cost_centralized[k + 1], gradient, phi_k, phi_grad_k, grad_sigma_k = compute_centralized_gradient(z[k + 1], phis, cost_fcns)
-        gradient_norm[k + 1] = np.linalg.norm(gradient)
-
-        if gradient_norm[k + 1] < eps:
+        #cost_history[k + 1], gradient_norm_history[k + 1] = plot_values_distributed(cost_new, cost_grad_z_new, phi_grad_new, v[k + 1])
+        cost_history[k + 1], gradient_norm_history[k + 1] = plot_values_centralized(phi_new, cost_fcns, z[k + 1], phi_grad_new)
+        
+        if gradient_norm_history[k + 1] < eps:
             print(f"Converged at iteration {k + 1}")
-            cost_centralized = cost_centralized[:k + 2]
-            gradient_norm = gradient_norm[:k + 2]
+            cost_history = cost_history[:k + 2]
+            gradient_norm_history = gradient_norm_history[:k + 2]
             z = z[:k + 2]
             s = s[:k + 2]
             break
 
-    return cost_centralized, gradient_norm, z, s
-
+    return cost_history, gradient_norm_history, z, s
 
 # Animate the evolution of agent and barycenter estimates
 def animate_aggregative(agent_traj, target_pos, bary_traj, graph_label):
