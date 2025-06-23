@@ -15,13 +15,11 @@ class Reader(Node):
             automatically_declare_parameters_from_overrides=True
         )
 
-        self.agent_ids = self.get_parameter("ids").value
-        self.max_iters = self.get_parameter("max_iter").value
-        self.num_agents = len(self.agent_ids)
+        self.init_parameters()
 
         # Initialization of history dictionary
         self.history = {
-            i: {"z": [], "s": [], "v": []} for i in self.agent_ids
+            i: {"z": [], "s": []} for i in self.agent_ids
         }
 
         self.finished_agents = set()
@@ -35,13 +33,19 @@ class Reader(Node):
                 10
             )
 
+    def init_parameters(self):
+        get_param = self.get_parameter
+        self.agent_ids = get_param("ids").value
+        self.max_iters = get_param("max_iter").value
+        self.num_agents = len(self.agent_ids)
+
+
     def listener_callback(self, msg):
-        
-        i, k, z_i, s_i, v_i = self.read_data(msg)
+
+        i, k, z_i, s_i = self.read_data(msg)
 
         self.history[i]["z"].append(z_i.tolist())
         self.history[i]["s"].append(s_i.tolist())
-        self.history[i]["v"].append(v_i.tolist())
 
         if k == self.max_iters - 1:
             if i not in self.finished_agents:
@@ -58,7 +62,7 @@ class Reader(Node):
         with open(path, "w") as f:
             json.dump(self.history, f, indent=2)
         self.get_logger().info(f"Data saved to {path}")
-    
+
     def read_data(self, msg):
         data= msg.data
         i = int(data[0])
@@ -67,8 +71,7 @@ class Reader(Node):
 
         z = data[2 : 2 + d]
         s = data[2 + d : 2 + 2*d]
-        v = data[2 + 2*d : 2 + 3*d]
-        return i, k, z, s, v
+        return i, k, z, s
 def main():
     rclpy.init()
     reader = Reader()

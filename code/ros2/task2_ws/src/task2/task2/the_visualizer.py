@@ -13,8 +13,8 @@ class Visualizer(Node):
         super().__init__('visualizer', allow_undeclared_parameters=True,
                          automatically_declare_parameters_from_overrides=True)
 
-        self._load_data()
-        self._init_parameters()
+        self.load_data()
+        self.init_parameters()
 
         self.pub = self.create_publisher(MarkerArray, '/visualization_topic', 10)
         self.k = 0
@@ -22,14 +22,14 @@ class Visualizer(Node):
 
         self.initial_cr = CR
         self.final_cr = CR / 20
-        self.timer = self.create_timer(self.initial_cr, self._marker_callback)
+        self.timer = self.create_timer(self.initial_cr, self.marker_callback)
 
-    def _load_data(self):
+    def load_data(self):
         json_path = os.path.join(os.getcwd(), 'aggregated_data.json')
         with open(json_path, 'r') as f:
             self.agents_data = json.load(f)
 
-    def _init_parameters(self):
+    def init_parameters(self):
         get_param = self.get_parameter
         self.color_agent = get_param('color_agent').value
         self.color_target = get_param('color_target').value
@@ -41,7 +41,7 @@ class Visualizer(Node):
         tgt_flat = get_param('target_location').value
         self.targets = np.array(tgt_flat).reshape(-1, 2)
 
-    def _marker_callback(self):
+    def marker_callback(self):
         if self.k >= self.max_iter:
             self.get_logger().info("Maximum iteration reached. Shutting down!")
             self.finished = True
@@ -52,18 +52,18 @@ class Visualizer(Node):
         s_k = np.array([self.agents_data[str(i)]['s'][self.k] for i in self.ids])
 
         markers = [
-            self._make_marker('agent', i, z_k[idx], self.color_agent)
+            self.make_marker('agent', i, z_k[idx], self.color_agent)
             for idx, i in enumerate(self.ids)
         ] + [
-            self._make_marker('target', i, self.targets[i], self.color_target)
+            self.make_marker('target', i, self.targets[i], self.color_target)
             for i in self.ids
         ] + [
-            self._make_marker('bary_est', i, s_k[idx], self.color_est_bar)
+            self.make_marker('bary_est', i, s_k[idx], self.color_est_bar)
             for idx, i in enumerate(self.ids)
         ]
 
         barycenter = np.mean(phi(z_k)[0], axis=0)
-        markers.append(self._make_marker('bary_real', 9999, barycenter, self.color_real_bar, size=2.55))
+        markers.append(self.make_marker('bary_real', 9999, barycenter, self.color_real_bar, size=2.55))
 
         marker_array = MarkerArray(markers=markers)
         self.pub.publish(marker_array)
@@ -72,14 +72,14 @@ class Visualizer(Node):
         self.k += 1
 
         self.timer.cancel()
-        new_cr = self._get_dynamic_cr(self.k)
-        self.timer = self.create_timer(new_cr, self._marker_callback)
+        new_cr = self.get_dynamic_cr(self.k)
+        self.timer = self.create_timer(new_cr, self.marker_callback)
 
-    def _get_dynamic_cr(self, k):
+    def get_dynamic_cr(self, k):
         t = k / (self.max_iter - 1)
         return self.final_cr + (self.initial_cr - self.final_cr) * np.exp(-8 * t)
 
-    def _make_marker(self, ns: str, mid: int, pos, color, size=2.5):
+    def make_marker(self, ns: str, mid: int, pos, color, size=2.5):
         m = Marker()
         m.header.frame_id = 'map'
         m.ns = ns

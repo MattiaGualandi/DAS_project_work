@@ -17,17 +17,13 @@ gamma = GAMMA
 
 # Initialize arrays to store z and s histories
 z_history = np.zeros((N, max_iters, 2))
-s_history = np.zeros((N, max_iters, 2))
 
 for i in range(N):
     agent_data = data[str(i)]
     z_history[i] = np.array(agent_data["z"])
-    s_history[i] = np.array(agent_data["s"])
 
 # Reshape to (num_iterations, num_agents, 2)
 z_history = z_history.transpose(1, 0, 2)
-s_history = s_history.transpose(1, 0, 2)
-
 
 # Initialize containers
 costs_all = np.zeros((max_iters))

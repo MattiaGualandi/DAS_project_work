@@ -81,10 +81,10 @@ def launch_setup(context, *args, **kwargs):
                 parameters=[{
                     "ids": list(range(N)),
                     "max_iter": max_iter,
-                    "color_agent": [1.0, 0.0, 0.0, 1.0],       # red
-                    "color_target": [0.0, 0.0, 1.0, 1.0],      # blue
-                    "color_est_bar": [0.0, 1.0, 0.0, 1.0],     # green
-                    "color_real_bar": [1.0, 1.0, 1.0, 1.0],    # white
+                    "color_agent": [1.0, 0.0, 0.0, 1.0],      # Red color for agents
+                    "color_target": [0.0, 1.0, 0.0, 1.0],     # Green color for targets
+                    "color_est_bar": [0.0, 0.0, 1.0, 1.0],    # Blue color for estimated barycenter
+                    "color_real_bar": [1.0, 1.0, 0.0, 1.0],   # Yellow color for real barycenter
                     "target_location": flat_target_locations,
                 }],
                 output="screen",

@@ -10,7 +10,7 @@ num_targets = 3
 state_dim = 2
 convergence_tol = 1e-7
 max_iterations = 20000
-step_size = 0.003
+step_size = 0.005
 
 # Generate random agent and target positions
 agent_positions = np.random.uniform(size=(num_agents, state_dim))

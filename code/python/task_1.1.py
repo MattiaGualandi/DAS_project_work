@@ -9,8 +9,8 @@ from utils import make_quadratic_cost, build_custom_graph, run_gradient_tracking
 num_agents = 20
 state_dim = 2
 convergence_tol = 1e-7
-max_iterations = 30000
-step_size = 0.01
+max_iterations = 20000
+step_size = 0.005
 
 # Generate random quadratic cost parameters for each agent
 Q_matrices = np.zeros((num_agents, state_dim, state_dim))
@@ -56,7 +56,6 @@ for graph_type in graph_types:
     results_z[graph_type] = z_traj
 
 # plot loss functions and gradients all together
-print("Plotting results for all topologies")
 plot_all_losses_and_gradients(results_cost, results_gradient, graph_types, cost_opt, plot_type=1)
 
 # === Plot Results for Each Topology ===

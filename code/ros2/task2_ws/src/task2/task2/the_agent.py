@@ -13,22 +13,8 @@ class TheAgent(Node):
             allow_undeclared_parameters=True,
             automatically_declare_parameters_from_overrides=True
         )
-        self.agent_id = self.get_parameter("id").value
-        self.neighbors = self.get_parameter("neighbors").value
-        self.neighbors.append(int(self.agent_id))
-
-        self.neighbors_weights = self.get_parameter("adj_matrix").value
-        self.target_location = self.get_parameter("target_location").value
-        self.z0 = self.get_parameter("xzero").value
-        self.max_iters = self.get_parameter("max_iter").value
-        self.alpha = self.get_parameter("alpha").value
-        self.gamma = self.get_parameter("gamma").value
-
-        self.agg_cost_fcn = aggregative_cost_fcn(np.array(self.target_location), self.gamma)
-        self.phi = phi
-
-        self.k = 0
-        self.finished = False
+        
+        self.init_parameters()
 
         self.get_logger().info(f"I'm ready")
         self.get_logger().info(f"My neighbors are: {self.neighbors}")
@@ -47,6 +33,26 @@ class TheAgent(Node):
             )
 
         self.received_data = {j: [] for j in self.neighbors}
+
+    def init_parameters(self):
+        get_param = self.get_parameter
+        self.agent_id = get_param("id").value
+        self.neighbors = get_param("neighbors").value
+        self.neighbors.append(int(self.agent_id))
+
+        self.neighbors_weights = get_param("adj_matrix").value
+        self.target_location = get_param("target_location").value
+        self.z0 = get_param("xzero").value
+        self.max_iters = get_param("max_iter").value
+        self.alpha = get_param("alpha").value
+        self.gamma = get_param("gamma").value
+
+        self.agg_cost_fcn = aggregative_cost_fcn(np.array(self.target_location), self.gamma)
+        self.phi = phi
+
+        self.k = 0
+        self.finished = False
+
 
     def listener_callback(self, msg):
         j = int(msg.data[0])

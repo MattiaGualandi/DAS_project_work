@@ -33,14 +33,16 @@ def create_graph(NN, topology="erdos", p_er=0.5):
     # A is double stochastic
     return Adj, A, [list(G.neighbors(i)) for i in range(NN)]
 
-# Function to create a set of points (for targets) uniformly spread on a circle
-def generate_circle_points(center, radius, n_points):
-    cx, cy = center
-    return np.array([
-        (cx + radius * math.cos(2 * math.pi * i / n_points),
-         cy + radius * math.sin(2 * math.pi * i / n_points))
-        for i in range(n_points)
-    ]).tolist()
+# Function to create a set of points (for targets) uniformly spread on a circle or randomly distributed
+def make_target_points(num_pts, center_pt=(0, 0), rad=50):
+    cx, cy = center_pt
+    points = []
+    for i in range(num_pts):
+        angle = 2 * np.pi * i / num_pts
+        x = cx + rad * np.cos(angle)
+        y = cy + rad * np.sin(angle)
+        points.append((x, y))
+    return np.array(points).tolist()
 
 # Cost function and phi function for aggregative algorithm
 def aggregative_cost_fcn(target_locations, gamma=0.5):
