@@ -16,9 +16,7 @@ class Visualizer(Node):
         self.load_data()
         self.init_parameters()
 
-        self.pub = self.create_publisher(MarkerArray, '/visualization_topic', 10)
-        self.k = 0
-        self.finished = False
+        self.pub = self.create_publisher(MarkerArray, '/visualization_topic', 10)       
 
         self.initial_cr = CR
         self.final_cr = CR / 20
@@ -40,6 +38,8 @@ class Visualizer(Node):
 
         tgt_flat = get_param('target_location').value
         self.targets = np.array(tgt_flat).reshape(-1, 2)
+        self.k = 0
+        self.finished = False
 
     def marker_callback(self):
         if self.k >= self.max_iter:
@@ -66,9 +66,10 @@ class Visualizer(Node):
         markers.append(self.make_marker('bary_real', 9999, barycenter, self.color_real_bar, size=2.55))
 
         marker_array = MarkerArray(markers=markers)
-        self.pub.publish(marker_array)
 
+        self.pub.publish(marker_array)
         self.get_logger().info(f'Published iteration {self.k}')
+        
         self.k += 1
 
         self.timer.cancel()
