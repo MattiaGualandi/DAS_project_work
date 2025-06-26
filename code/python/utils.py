@@ -220,17 +220,50 @@ def compute_cost_grad_centr(phi_k, cost_fcns,z_k, phi_grad):
     gradient_norm_k = np.linalg.norm(gradient)     # Norm of the gradient
     return cost_centralized_k, gradient_norm_k
 
-def update_aggregative_states(A, z_k, s_k, v_k, cost_fcns, alpha):
+# def update_aggregative_states(A, z_k, s_k, v_k, cost_fcns, alpha):
+#     phi_old, phi_grad_old = phi(z_k)
+#     _, cost_grad_z_old, cost_grad_sigma_old = cost_fcns(z_k, s_k)
+    
+#     z_k_1 = z_k - alpha * (cost_grad_z_old + v_k*phi_grad_old)
+#     phi_new, phi_grad_new = phi(z_k_1)
+#     s_k_1 = A @ s_k + phi_new - phi_old
+#     cost_new, cost_grad_z_new, cost_grad_sigma_new = cost_fcns(z_k_1, s_k_1)
+#     v_k_1 = A @ v_k + cost_grad_sigma_new - cost_grad_sigma_old
+
+#     return z_k_1, s_k_1, v_k_1, phi_new, phi_grad_new, cost_new, cost_grad_z_new
+
+def update_aggregative_states(A, z_k, s_k, v_k, cost_fcns, alpha, d_safe=1.0, kappa=0.1, epsilon=1e-3):
+    """
+    Update state variables with aggregative tracking + decentralized collision avoidance.
+    Each agent considers only its graph neighbors (from adjacency matrix A) to apply repulsion.
+    """
+    N = z_k.shape[0]
+    d = z_k.shape[1]
+    
     phi_old, phi_grad_old = phi(z_k)
     _, cost_grad_z_old, cost_grad_sigma_old = cost_fcns(z_k, s_k)
-    
-    z_k_1 = z_k - alpha * (cost_grad_z_old + v_k*phi_grad_old)
+
+    # Repulsive term for each agent
+    u_rep = np.zeros_like(z_k)
+    for i in range(N):
+        for j in range(N):
+            if A[i, j] > 0 and j != i:  # only neighbors (and avoid self)
+                diff = z_k[i] - z_k[j]
+                dist = np.linalg.norm(diff)
+                if dist < d_safe and dist > 1e-5:
+                    u_rep[i] += kappa * diff / (dist**2 + epsilon)
+
+    # Standard aggregative update + repulsive correction
+    z_k_1 = z_k - alpha * (cost_grad_z_old + v_k * phi_grad_old) + u_rep
+
+    # Continue regular updates
     phi_new, phi_grad_new = phi(z_k_1)
     s_k_1 = A @ s_k + phi_new - phi_old
     cost_new, cost_grad_z_new, cost_grad_sigma_new = cost_fcns(z_k_1, s_k_1)
     v_k_1 = A @ v_k + cost_grad_sigma_new - cost_grad_sigma_old
 
     return z_k_1, s_k_1, v_k_1, phi_new, phi_grad_new, cost_new, cost_grad_z_new
+
 
 def run_aggregative_tracking(A, z, cost_fcns, alpha, eps, maxIters):
     s = np.zeros_like(z)
@@ -244,7 +277,7 @@ def run_aggregative_tracking(A, z, cost_fcns, alpha, eps, maxIters):
 
     for k in range(maxIters - 1):
         # Update z, s, v, phi, cost and grad
-        z[k+1], s[k+1], v[k+1], phi_new, phi_grad_new, cost_new, cost_grad_z_new = update_aggregative_states(A, z[k], s[k], v[k], cost_fcns, alpha)
+        z[k+1], s[k+1], v[k+1], phi_new, phi_grad_new, cost_new, cost_grad_z_new = update_aggregative_states(A, z[k], s[k], v[k], cost_fcns, alpha, d_safe=0.05, kappa=0.001, epsilon=1e-3)
 
         #cost_history[k + 1], gradient_norm_history[k + 1] = compute_cost_grad_distr(cost_new, cost_grad_z_new, phi_grad_new, v[k + 1])
         cost_history[k + 1], gradient_norm_history[k + 1] = compute_cost_grad_centr(s[k + 1], cost_fcns, z[k + 1], phi_grad_new)

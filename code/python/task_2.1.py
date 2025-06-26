@@ -21,7 +21,7 @@ target_positions = make_target_points(num_agents,d=state_dim, random=False)
 cost_fns = make_aggregative_cost(target_positions, gamma)
 
 # Define the types of graphs to simulate
-graph_types = ['erdos', 'cycle', 'path', 'star']
+graph_types = ['erdos']#, 'cycle', 'path', 'star']
 
 results_cost = {}
 results_gradient = {}
@@ -39,7 +39,7 @@ for graph_type in graph_types:
     grad_hist = np.zeros(max_iterations)                                 # Allocate gradient history for all iterations
     
     # Build the network graph and get the weight matrix
-    _, weight_matrix = build_custom_graph(num_agents, graph_type)
+    _, weight_matrix = build_custom_graph(num_agents, graph_type, probability_erdos=1.0)
     
     # Execute the aggregative tracking algorithm
     cost_hist, grad_hist, z_traj, s_traj = run_aggregative_tracking(weight_matrix, z_traj, cost_fns, step_size, convergence_tol, max_iterations)
