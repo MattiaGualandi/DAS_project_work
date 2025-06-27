@@ -8,7 +8,7 @@ from utils import make_target_points, make_aggregative_cost, build_custom_graph,
 num_agents = 20
 state_dim = 2
 convergence_tol = 1e-7
-max_iterations = 6000
+max_iterations = 20000
 step_size = 0.003
 gamma = 0.5
 
@@ -18,7 +18,7 @@ gamma = 0.5
 target_positions = make_target_points(num_agents,d=state_dim, random=False)
 
 # Create aggregative cost function for each agent
-cost_fns = make_aggregative_cost(target_positions, gamma)
+#cost_fns = make_aggregative_cost(target_positions, gamma)
 
 # Define the types of graphs to simulate
 graph_types = ['erdos']#, 'cycle', 'path', 'star']
@@ -31,6 +31,7 @@ results_s = {}
 # === Run Aggregative Tracking for Each Graph Topology ===
 for graph_type in graph_types:
     print(f"Running Aggregative Tracking on {graph_type} graph...")
+
     
     # Initialize agent state trajectories
     z_traj = np.zeros((max_iterations, num_agents, state_dim))          # Trajectory of z values for all agents
@@ -40,6 +41,9 @@ for graph_type in graph_types:
     
     # Build the network graph and get the weight matrix
     _, weight_matrix = build_custom_graph(num_agents, graph_type, probability_erdos=1.0)
+
+    cost_fns = make_aggregative_cost(weight_matrix, target_positions, gamma)
+
     
     # Execute the aggregative tracking algorithm
     cost_hist, grad_hist, z_traj, s_traj = run_aggregative_tracking(weight_matrix, z_traj, cost_fns, step_size, convergence_tol, max_iterations)

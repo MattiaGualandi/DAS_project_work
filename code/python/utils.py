@@ -187,13 +187,46 @@ def make_target_points(num_pts, d, center_pt=(0, 0), rad=1, random=True):
     return np.array(points)
 
 # Aggregative cost and gradients for a single agent (not vectorized)
-def make_aggregative_cost(target_pos, balance_param=0.5):
+# def make_aggregative_cost(target_pos, balance_param=0.5):
+#     def cost_fn(z_var, barycenter):
+#         # z_var and barycenter are (dim,)
+#         cost = balance_param * np.linalg.norm(z_var - target_pos)**2 + (1-balance_param) * np.linalg.norm(z_var - barycenter)**2
+#         grad_agent = 2 * (balance_param * (z_var - target_pos) + (1-balance_param) * (z_var - barycenter))
+#         grad_bary = -2 * (1-balance_param) * (z_var - barycenter)
+#         return cost, grad_agent, grad_bary
+#     return cost_fn
+
+def make_aggregative_cost(a, target_pos, balance_param=0.5, d_safe=0.05, kappa=0.1, gain=1):
     def cost_fn(z_var, barycenter):
-        # z_var and barycenter are (dim,)
-        cost = balance_param * np.linalg.norm(z_var - target_pos)**2 + (1-balance_param) * np.linalg.norm(z_var - barycenter)**2
-        grad_agent = 2 * (balance_param * (z_var - target_pos) + (1-balance_param) * (z_var - barycenter))
-        grad_bary = -2 * (1-balance_param) * (z_var - barycenter)
+        # z_var, barycenter, z_neighbors sono (dim,)
+        
+        # --- Termini base ---
+        diff_target = z_var - target_pos
+        diff_bary = z_var - barycenter
+        target_cost = np.linalg.norm(diff_target) ** 2
+        bary_cost = np.linalg.norm(diff_bary) ** 2
+
+        # Termine avoidance
+        z_neighbors = a @ z_var  # Neighbors' positions (weighted average)
+        diff_avoid = z_var - z_neighbors
+        dist_sq = np.linalg.norm(diff_avoid) ** 2
+        penalty = -np.log1p(gain * (dist_sq - d_safe**2))
+        avoid_cost = kappa * penalty
+
+        # --- Cost totale ---
+        cost = balance_param * target_cost + (1 - balance_param) * bary_cost + avoid_cost
+
+        # --- Gradienti ---
+        grad_agent = (
+            2 * balance_param * diff_target +
+            2 * (1 - balance_param) * diff_bary +
+            (-2 * kappa * diff_avoid) * (1 / (dist_sq - d_safe**2))
+        )
+
+        grad_bary = -2 * (1 - balance_param) * diff_bary
+
         return cost, grad_agent, grad_bary
+
     return cost_fn
 
 # Identity mapping for aggregative tracking, per agent
@@ -220,49 +253,49 @@ def compute_cost_grad_centr(phi_k, cost_fcns,z_k, phi_grad):
     gradient_norm_k = np.linalg.norm(gradient)     # Norm of the gradient
     return cost_centralized_k, gradient_norm_k
 
-# def update_aggregative_states(A, z_k, s_k, v_k, cost_fcns, alpha):
-#     phi_old, phi_grad_old = phi(z_k)
-#     _, cost_grad_z_old, cost_grad_sigma_old = cost_fcns(z_k, s_k)
-    
-#     z_k_1 = z_k - alpha * (cost_grad_z_old + v_k*phi_grad_old)
-#     phi_new, phi_grad_new = phi(z_k_1)
-#     s_k_1 = A @ s_k + phi_new - phi_old
-#     cost_new, cost_grad_z_new, cost_grad_sigma_new = cost_fcns(z_k_1, s_k_1)
-#     v_k_1 = A @ v_k + cost_grad_sigma_new - cost_grad_sigma_old
-
-#     return z_k_1, s_k_1, v_k_1, phi_new, phi_grad_new, cost_new, cost_grad_z_new
-
-def update_aggregative_states(A, z_k, s_k, v_k, cost_fcns, alpha, d_safe=1.0, kappa=0.1, epsilon=1e-3):
-    """
-    Update state variables with aggregative tracking + decentralized collision avoidance.
-    Each agent considers only its graph neighbors (from adjacency matrix A) to apply repulsion.
-    """
-    N = z_k.shape[0]
-    d = z_k.shape[1]
-    
+def update_aggregative_states(A, z_k, s_k, v_k, cost_fcns, alpha):
     phi_old, phi_grad_old = phi(z_k)
     _, cost_grad_z_old, cost_grad_sigma_old = cost_fcns(z_k, s_k)
-
-    # Repulsive term for each agent
-    u_rep = np.zeros_like(z_k)
-    for i in range(N):
-        for j in range(N):
-            if A[i, j] > 0 and j != i:  # only neighbors (and avoid self)
-                diff = z_k[i] - z_k[j]
-                dist = np.linalg.norm(diff)
-                if dist < d_safe and dist > 1e-5:
-                    u_rep[i] += kappa * diff / (dist**2 + epsilon)
-
-    # Standard aggregative update + repulsive correction
-    z_k_1 = z_k - alpha * (cost_grad_z_old + v_k * phi_grad_old) + u_rep
-
-    # Continue regular updates
+    
+    z_k_1 = z_k - alpha * (cost_grad_z_old + v_k*phi_grad_old)
     phi_new, phi_grad_new = phi(z_k_1)
     s_k_1 = A @ s_k + phi_new - phi_old
     cost_new, cost_grad_z_new, cost_grad_sigma_new = cost_fcns(z_k_1, s_k_1)
     v_k_1 = A @ v_k + cost_grad_sigma_new - cost_grad_sigma_old
 
     return z_k_1, s_k_1, v_k_1, phi_new, phi_grad_new, cost_new, cost_grad_z_new
+
+# def update_aggregative_states(A, z_k, s_k, v_k, cost_fcns, alpha, d_safe=1.0, kappa=0.1, epsilon=1e-3):
+#     """
+#     Update state variables with aggregative tracking + decentralized collision avoidance.
+#     Each agent considers only its graph neighbors (from adjacency matrix A) to apply repulsion.
+#     """
+#     N = z_k.shape[0]
+#     d = z_k.shape[1]
+    
+#     phi_old, phi_grad_old = phi(z_k)
+#     _, cost_grad_z_old, cost_grad_sigma_old = cost_fcns(z_k, s_k)
+
+#     # Repulsive term for each agent
+#     u_rep = np.zeros_like(z_k)
+#     for i in range(N):
+#         for j in range(N):
+#             if A[i, j] > 0 and j != i:  # only neighbors (and avoid self)
+#                 diff = z_k[i] - z_k[j]
+#                 dist = np.linalg.norm(diff)
+#                 if dist < d_safe and dist > 1e-5:
+#                     u_rep[i] += kappa * diff / (dist**2 + epsilon)
+
+#     # Standard aggregative update + repulsive correction
+#     z_k_1 = z_k - alpha * (cost_grad_z_old + v_k * phi_grad_old) + u_rep
+
+#     # Continue regular updates
+#     phi_new, phi_grad_new = phi(z_k_1)
+#     s_k_1 = A @ s_k + phi_new - phi_old
+#     cost_new, cost_grad_z_new, cost_grad_sigma_new = cost_fcns(z_k_1, s_k_1)
+#     v_k_1 = A @ v_k + cost_grad_sigma_new - cost_grad_sigma_old
+
+#     return z_k_1, s_k_1, v_k_1, phi_new, phi_grad_new, cost_new, cost_grad_z_new
 
 
 def run_aggregative_tracking(A, z, cost_fcns, alpha, eps, maxIters):
@@ -277,7 +310,9 @@ def run_aggregative_tracking(A, z, cost_fcns, alpha, eps, maxIters):
 
     for k in range(maxIters - 1):
         # Update z, s, v, phi, cost and grad
-        z[k+1], s[k+1], v[k+1], phi_new, phi_grad_new, cost_new, cost_grad_z_new = update_aggregative_states(A, z[k], s[k], v[k], cost_fcns, alpha, d_safe=0.05, kappa=0.001, epsilon=1e-3)
+        #z[k+1], s[k+1], v[k+1], phi_new, phi_grad_new, cost_new, cost_grad_z_new = update_aggregative_states(A, z[k], s[k], v[k], cost_fcns, alpha, d_safe=0.05, kappa=0.001, epsilon=1e-3)
+
+        z[k + 1], s[k + 1], v[k + 1], phi_new, phi_grad_new, cost_new, cost_grad_z_new = update_aggregative_states(A, z[k], s[k], v[k], cost_fcns, alpha)
 
         #cost_history[k + 1], gradient_norm_history[k + 1] = compute_cost_grad_distr(cost_new, cost_grad_z_new, phi_grad_new, v[k + 1])
         cost_history[k + 1], gradient_norm_history[k + 1] = compute_cost_grad_centr(s[k + 1], cost_fcns, z[k + 1], phi_grad_new)
