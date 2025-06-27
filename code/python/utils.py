@@ -196,7 +196,7 @@ def make_target_points(num_pts, d, center_pt=(0, 0), rad=1, random=True):
 #         return cost, grad_agent, grad_bary
 #     return cost_fn
 
-def make_aggregative_cost(a, target_pos, balance_param=0.5, d_safe=0.05, kappa=0.1, gain=1):
+def make_aggregative_cost(a, target_pos, balance_param=0.5, d_safe=0.1, kappa=0.1, gain=100):
     def cost_fn(z_var, barycenter):
         # z_var, barycenter, z_neighbors sono (dim,)
         
@@ -207,11 +207,22 @@ def make_aggregative_cost(a, target_pos, balance_param=0.5, d_safe=0.05, kappa=0
         bary_cost = np.linalg.norm(diff_bary) ** 2
 
         # Termine avoidance
-        z_neighbors = a @ z_var  # Neighbors' positions (weighted average)
-        diff_avoid = z_var - z_neighbors
-        dist_sq = np.linalg.norm(diff_avoid) ** 2
-        penalty = -np.log1p(gain * (dist_sq - d_safe**2))
+        z_i = z_var[:, np.newaxis, :]             # (N, 1, d)
+        z_j = z_var[np.newaxis, :, :]             # (1, N, d)
+        #print("shape zi", z_i.shape, "shape z_j", z_j.shape)
+        z_neighbors = (a-np.eye(a.shape[0])) @ z_j  # Neighbors' positions without selfloop
+        #print("shape z_neighbors", z_neighbors.shape)
+        diff_avoid = z_i - z_neighbors
+        #print("shape diff_avoid", diff_avoid.shape)
+        dist = np.linalg.norm(diff_avoid, axis=2)
+        dist_sq = dist ** 2
+        dist_sq = np.sum(dist_sq, axis=1).reshape(-1, 1) 
+        #print("shape dist_sq", dist_sq.shape)
+        penalty = -np.log(gain * (dist_sq - d_safe**2))
         avoid_cost = kappa * penalty
+
+        grad_avoid = np.sum((-2 * kappa * diff_avoid) * (1 / (dist_sq - d_safe**2)), axis=0)
+        #print("shape grad_avoid", grad_avoid.shape)
 
         # --- Cost totale ---
         cost = balance_param * target_cost + (1 - balance_param) * bary_cost + avoid_cost
@@ -219,9 +230,8 @@ def make_aggregative_cost(a, target_pos, balance_param=0.5, d_safe=0.05, kappa=0
         # --- Gradienti ---
         grad_agent = (
             2 * balance_param * diff_target +
-            2 * (1 - balance_param) * diff_bary +
-            (-2 * kappa * diff_avoid) * (1 / (dist_sq - d_safe**2))
-        )
+            2 * (1 - balance_param) * diff_bary + grad_avoid
+            )
 
         grad_bary = -2 * (1 - balance_param) * diff_bary
 

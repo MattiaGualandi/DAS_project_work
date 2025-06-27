@@ -40,11 +40,10 @@ for graph_type in graph_types:
     grad_hist = np.zeros(max_iterations)                                 # Allocate gradient history for all iterations
     
     # Build the network graph and get the weight matrix
-    _, weight_matrix = build_custom_graph(num_agents, graph_type, probability_erdos=1.0)
+    adjacency, weight_matrix = build_custom_graph(num_agents, graph_type, probability_erdos=1.0)
 
-    cost_fns = make_aggregative_cost(weight_matrix, target_positions, gamma)
+    cost_fns = make_aggregative_cost(adjacency, target_positions, gamma)
 
-    
     # Execute the aggregative tracking algorithm
     cost_hist, grad_hist, z_traj, s_traj = run_aggregative_tracking(weight_matrix, z_traj, cost_fns, step_size, convergence_tol, max_iterations)
     
