@@ -187,16 +187,16 @@ def make_target_points(num_pts, d, center_pt=(0, 0), rad=1, random=True):
     return np.array(points)
 
 # Aggregative cost and gradients for a single agent (not vectorized)
-# def make_aggregative_cost(target_pos, balance_param=0.5):
-#     def cost_fn(z_var, barycenter):
-#         # z_var and barycenter are (dim,)
-#         cost = balance_param * np.linalg.norm(z_var - target_pos)**2 + (1-balance_param) * np.linalg.norm(z_var - barycenter)**2
-#         grad_agent = 2 * (balance_param * (z_var - target_pos) + (1-balance_param) * (z_var - barycenter))
-#         grad_bary = -2 * (1-balance_param) * (z_var - barycenter)
-#         return cost, grad_agent, grad_bary
-#     return cost_fn
+def make_aggregative_cost(target_pos, balance_param=0.5):
+    def cost_fn(z_var, barycenter):
+        # z_var and barycenter are (dim,)
+        cost = balance_param * np.linalg.norm(z_var - target_pos)**2 + (1-balance_param) * np.linalg.norm(z_var - barycenter)**2
+        grad_agent = 2 * (balance_param * (z_var - target_pos) + (1-balance_param) * (z_var - barycenter))
+        grad_bary = -2 * (1-balance_param) * (z_var - barycenter)
+        return cost, grad_agent, grad_bary
+    return cost_fn
 
-def make_aggregative_cost(a, target_pos, balance_param=0.5, d_safe=0.03, kappa=0.002):
+def make_aggregative_cost_collision_avoidance(adj, target_pos, balance_param=0.5, d_safe=0.05, kappa=0.002):
     def cost_fn(z_var, barycenter):        
         # agregative terms
         diff_target = z_var - target_pos
@@ -207,28 +207,19 @@ def make_aggregative_cost(a, target_pos, balance_param=0.5, d_safe=0.03, kappa=0
         avoid_cost = 0.0
         avoid_grad_all = np.zeros_like(z_var)
         for i, z_i in enumerate(z_var):
-            diff_avoid = z_i - z_var[a[i] == 1]
-            #print("shape diff_avoid", diff_avoid.shape)
-            dist = np.linalg.norm(diff_avoid, axis=1)
-            #print("shape dist", dist.shape, dist)
-            dist_sq = dist ** 2
-            # print("shape dist_sq", dist_sq.shape)
+            print('neighbors adj', adj[i] == 1)
+            print('z_var is ', z_var)
+            print('z_var shape is', z_var.shape)
+            i_distances = z_i - z_var[adj[i] == 1]
+            dist_sq = np.linalg.norm(i_distances, axis=1)**2
+            avoid_cost = -np.log(dist_sq - d_safe**2)
 
-            #dist_sq = np.sum(dist_sq, axis=1).reshape(-1, 1)
-            if np.any(dist_sq - d_safe**2) <= 0:
-                print(f"Agent {i} is too close to neighbors, skipping avoidance cost")
-            penalty = -np.log(dist_sq - d_safe**2)
-            avoid_cost += kappa * penalty
-            #print(avoid_cost)
-
-            denom =  (1 / (dist_sq - d_safe**2)).reshape(-1, 1)  # Reshape to (N, 1) for broadcasting
-
-            grad_avoid = (-2 * kappa * diff_avoid) * denom
+            grad_avoid = (-2 * kappa * i_distances) * (1 / (dist_sq - d_safe**2)).reshape(-1, 1)
             grad_avoid_sum = np.sum(grad_avoid, axis=0)
             avoid_grad_all[i] = grad_avoid_sum
 
         # Total cost
-        cost = balance_param * target_cost + (1 - balance_param) * bary_cost + avoid_cost
+        cost = balance_param * target_cost + (1 - balance_param) * bary_cost + kappa * avoid_cost
 
         # total gradient
         grad_agent = 2 * balance_param * diff_target + 2 * (1 - balance_param) * diff_bary + avoid_grad_all
@@ -238,6 +229,33 @@ def make_aggregative_cost(a, target_pos, balance_param=0.5, d_safe=0.03, kappa=0
         return cost, grad_agent, grad_bary
 
     return cost_fn
+
+# Compute dynamic adjacency matrix based on communication radius (for collision avoidance case in task 2.2)
+def compute_dynamic_adjacency_and_weights(z, comm_radius = 0.1):
+    print('z shape inside dynmic update', z.shape)
+    N = z.shape[0]
+    adjacency = np.zeros((N, N), dtype=int)
+    for i in range(N):
+        for j in range(N):
+            if i != j and np.linalg.norm(z[i] - z[j]) < comm_radius:
+                adjacency[i, j] = 1
+    # Metropolis weights
+    weighted_adj = np.zeros((N, N))
+    degrees = adjacency.sum(axis=1)
+    for i in range(N):
+        for j in range(N):
+            if adjacency[i, j]:
+                weighted_adj[i, j] = 1 / (1 + max(degrees[i], degrees[j]))
+        weighted_adj[i, i] = 1 - np.sum(weighted_adj[i])
+    return adjacency, weighted_adj
+
+def get_sensed_parameters(z, target_position, collision_avoidance, comm_radius = 0.1):
+    adj, A = compute_dynamic_adjacency_and_weights(z, comm_radius=comm_radius)
+    if collision_avoidance:
+        cost_fcns = make_aggregative_cost_collision_avoidance(adj, target_position, balance_param=0.5, d_safe=0.05, kappa=0.002)
+    else:
+        cost_fcns = make_aggregative_cost(target_position)
+    return A, cost_fcns
 
 # Identity mapping for aggregative tracking, per agent
 def phi(z_var):
@@ -275,44 +293,21 @@ def update_aggregative_states(A, z_k, s_k, v_k, cost_fcns, alpha):
 
     return z_k_1, s_k_1, v_k_1, phi_new, phi_grad_new, cost_new, cost_grad_z_new
 
-# def update_aggregative_states(A, z_k, s_k, v_k, cost_fcns, alpha, d_safe=1.0, kappa=0.1, epsilon=1e-3):
-#     """
-#     Update state variables with aggregative tracking + decentralized collision avoidance.
-#     Each agent considers only its graph neighbors (from adjacency matrix A) to apply repulsion.
-#     """
-#     N = z_k.shape[0]
-#     d = z_k.shape[1]
-    
-#     phi_old, phi_grad_old = phi(z_k)
-#     _, cost_grad_z_old, cost_grad_sigma_old = cost_fcns(z_k, s_k)
-
-#     # Repulsive term for each agent
-#     u_rep = np.zeros_like(z_k)
-#     for i in range(N):
-#         for j in range(N):
-#             if A[i, j] > 0 and j != i:  # only neighbors (and avoid self)
-#                 diff = z_k[i] - z_k[j]
-#                 dist = np.linalg.norm(diff)
-#                 if dist < d_safe and dist > 1e-5:
-#                     u_rep[i] += kappa * diff / (dist**2 + epsilon)
-
-#     # Standard aggregative update + repulsive correction
-#     z_k_1 = z_k - alpha * (cost_grad_z_old + v_k * phi_grad_old) + u_rep
-
-#     # Continue regular updates
-#     phi_new, phi_grad_new = phi(z_k_1)
-#     s_k_1 = A @ s_k + phi_new - phi_old
-#     cost_new, cost_grad_z_new, cost_grad_sigma_new = cost_fcns(z_k_1, s_k_1)
-#     v_k_1 = A @ v_k + cost_grad_sigma_new - cost_grad_sigma_old
-
-#     return z_k_1, s_k_1, v_k_1, phi_new, phi_grad_new, cost_new, cost_grad_z_new
-
-
-def run_aggregative_tracking(A, z, cost_fcns, alpha, eps, maxIters):
+def run_aggregative_tracking(graph_type, z, targets_pos, alpha, eps, maxIters, balance_param = 0.5, collision_avoidance=False, d_safe=0.05, sensing_graph=False, communication_radius = 0.1):
     s = np.zeros_like(z)
     v = np.zeros_like(z)   
     gradient_norm_history = np.zeros(maxIters)
     cost_history = np.zeros(maxIters)
+    if sensing_graph:
+        print(z[0].shape)
+        weighted_adj, cost_fcns = get_sensed_parameters(z[0], targets_pos, collision_avoidance, comm_radius=communication_radius)
+    else:
+        N = z.shape[1]
+        print(N)
+        adj, weighted_adj = build_custom_graph(num_nodes=N,
+                                               graph_type=graph_type,
+                                               probability_erdos=1.0 if collision_avoidance else 0.5)
+        cost_fcns = make_aggregative_cost_collision_avoidance(adj=adj, target_pos=targets_pos, balance_param=balance_param, d_safe=d_safe, kappa=0.002) if collision_avoidance else make_aggregative_cost(targets_pos, balance_param=balance_param) 
 
     s[0], v[0], costs, phi_grad, grad_z_0 = initialize_aggregative_states(z[0], cost_fcns)
     #cost_history[0], gradient_norm_history[0] = compute_cost_grad_distr(costs, grad_z_0, phi_grad, v[0])
@@ -322,7 +317,10 @@ def run_aggregative_tracking(A, z, cost_fcns, alpha, eps, maxIters):
         # Update z, s, v, phi, cost and grad
         #z[k+1], s[k+1], v[k+1], phi_new, phi_grad_new, cost_new, cost_grad_z_new = update_aggregative_states(A, z[k], s[k], v[k], cost_fcns, alpha, d_safe=0.05, kappa=0.001, epsilon=1e-3)
 
-        z[k + 1], s[k + 1], v[k + 1], phi_new, phi_grad_new, cost_new, cost_grad_z_new = update_aggregative_states(A, z[k], s[k], v[k], cost_fcns, alpha)
+        z[k + 1], s[k + 1], v[k + 1], phi_new, phi_grad_new, cost_new, cost_grad_z_new = update_aggregative_states(weighted_adj, z[k], s[k], v[k], cost_fcns, alpha)
+
+        if sensing_graph:
+            weighted_adj, cost_fcns = get_sensed_parameters(z[k+1], targets_pos, collision_avoidance, comm_radius=communication_radius)
 
         #cost_history[k + 1], gradient_norm_history[k + 1] = compute_cost_grad_distr(cost_new, cost_grad_z_new, phi_grad_new, v[k + 1])
         cost_history[k + 1], gradient_norm_history[k + 1] = compute_cost_grad_centr(s[k + 1], cost_fcns, z[k + 1], phi_grad_new)
