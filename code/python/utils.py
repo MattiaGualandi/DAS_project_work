@@ -196,11 +196,9 @@ def make_target_points(num_pts, d, center_pt=(0, 0), rad=1, random=True):
 #         return cost, grad_agent, grad_bary
 #     return cost_fn
 
-def make_aggregative_cost(a, target_pos, balance_param=0.5, d_safe=0.1, kappa=0.01, gain=100):
-    def cost_fn(z_var, barycenter):
-        # z_var, barycenter, z_neighbors sono (dim,)
-        
-        # --- Termini base ---
+def make_aggregative_cost(a, target_pos, balance_param=0.5, d_safe=0.03, kappa=0.002):
+    def cost_fn(z_var, barycenter):        
+        # agregative terms
         diff_target = z_var - target_pos
         diff_bary = z_var - barycenter
         target_cost = np.linalg.norm(diff_target) ** 2
@@ -219,7 +217,7 @@ def make_aggregative_cost(a, target_pos, balance_param=0.5, d_safe=0.1, kappa=0.
             #dist_sq = np.sum(dist_sq, axis=1).reshape(-1, 1)
             if np.any(dist_sq - d_safe**2) <= 0:
                 print(f"Agent {i} is too close to neighbors, skipping avoidance cost")
-            penalty = -np.log1p(gain * (dist_sq - d_safe**2 + 1e-3))  # Add small epsilon to avoid log(0)
+            penalty = -np.log(dist_sq - d_safe**2)
             avoid_cost += kappa * penalty
             #print(avoid_cost)
 
@@ -229,14 +227,11 @@ def make_aggregative_cost(a, target_pos, balance_param=0.5, d_safe=0.1, kappa=0.
             grad_avoid_sum = np.sum(grad_avoid, axis=0)
             avoid_grad_all[i] = grad_avoid_sum
 
-        # --- Cost totale ---
+        # Total cost
         cost = balance_param * target_cost + (1 - balance_param) * bary_cost + avoid_cost
 
-        # --- Gradienti ---
-        grad_agent = (
-            2 * balance_param * diff_target +
-            2 * (1 - balance_param) * diff_bary + avoid_grad_all
-            )
+        # total gradient
+        grad_agent = 2 * balance_param * diff_target + 2 * (1 - balance_param) * diff_bary + avoid_grad_all
 
         grad_bary = -2 * (1 - balance_param) * diff_bary
 
