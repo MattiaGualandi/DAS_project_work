@@ -5,7 +5,7 @@ from utils import make_target_points, make_aggregative_cost, make_aggregative_co
 
 # === Problem Setup ===
 # Set simulation parameters for distributed aggregative optimization
-num_agents = 10
+num_agents = 20
 state_dim = 2
 convergence_tol = 1e-7
 max_iterations = 20000
@@ -14,7 +14,7 @@ gamma = 0.5
 collision_avoidance = True
 d_safety = 0.05  # Safe distance for collision avoidance
 sensing_graph = True  # Use sensing graph for collision avoidance
-comm_radius = 0.1
+comm_radius = 0.3
 
 # Generate target positions in a circular formation
 #When random=False, the targets are placed in a circle
@@ -45,7 +45,8 @@ for graph_type in graph_types:
 
     if sensing_graph:
         print(f"Running Aggregative Tracking on sensing graph...no topology considered")
-        graph_type = None
+        graph_type = 'sensing'
+        graph_types= [graph_type]
 
         # Execute the aggregative tracking algorithm
         cost_hist, grad_hist, z_traj, s_traj = run_aggregative_tracking(graph_type = graph_type,
@@ -60,6 +61,12 @@ for graph_type in graph_types:
                                                                         sensing_graph=sensing_graph,
                                                                         communication_radius=comm_radius
                                                                         )
+        
+        results_cost[graph_type] = cost_hist
+        results_gradient[graph_type] = grad_hist
+        results_z[graph_type] = z_traj
+        results_s[graph_type] = s_traj
+
         break
 
     # Execute the aggregative tracking algorithm

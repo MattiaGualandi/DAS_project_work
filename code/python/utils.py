@@ -207,9 +207,9 @@ def make_aggregative_cost_collision_avoidance(adj, target_pos, balance_param=0.5
         avoid_cost = 0.0
         avoid_grad_all = np.zeros_like(z_var)
         for i, z_i in enumerate(z_var):
-            print('neighbors adj', adj[i] == 1)
-            print('z_var is ', z_var)
-            print('z_var shape is', z_var.shape)
+            # print('neighbors adj', adj[i] == 1)
+            # print('z_var is ', z_var)
+            # print('z_var shape is', z_var.shape)
             i_distances = z_i - z_var[adj[i] == 1]
             dist_sq = np.linalg.norm(i_distances, axis=1)**2
             avoid_cost = -np.log(dist_sq - d_safe**2)
@@ -232,7 +232,7 @@ def make_aggregative_cost_collision_avoidance(adj, target_pos, balance_param=0.5
 
 # Compute dynamic adjacency matrix based on communication radius (for collision avoidance case in task 2.2)
 def compute_dynamic_adjacency_and_weights(z, comm_radius = 0.1):
-    print('z shape inside dynmic update', z.shape)
+    # print('z shape inside dynmic update', z.shape)
     N = z.shape[0]
     adjacency = np.zeros((N, N), dtype=int)
     for i in range(N):
@@ -299,11 +299,11 @@ def run_aggregative_tracking(graph_type, z, targets_pos, alpha, eps, maxIters, b
     gradient_norm_history = np.zeros(maxIters)
     cost_history = np.zeros(maxIters)
     if sensing_graph:
-        print(z[0].shape)
+        # print(z[0].shape)
         weighted_adj, cost_fcns = get_sensed_parameters(z[0], targets_pos, collision_avoidance, comm_radius=communication_radius)
     else:
         N = z.shape[1]
-        print(N)
+        # print(N)
         adj, weighted_adj = build_custom_graph(num_nodes=N,
                                                graph_type=graph_type,
                                                probability_erdos=1.0 if collision_avoidance else 0.5)
