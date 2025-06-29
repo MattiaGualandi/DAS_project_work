@@ -212,14 +212,18 @@ def make_aggregative_cost_collision_avoidance(adj, target_pos, balance_param=0.5
             # print('z_var shape is', z_var.shape)
             i_distances = z_i - z_var[adj[i] == 1]
             dist_sq = np.linalg.norm(i_distances, axis=1)**2
-            avoid_cost = -np.log(dist_sq - d_safe**2)
+            avoid_cost += -np.log(dist_sq - d_safe**2)
 
             grad_avoid = (-2 * kappa * i_distances) * (1 / (dist_sq - d_safe**2)).reshape(-1, 1)
             grad_avoid_sum = np.sum(grad_avoid, axis=0)
             avoid_grad_all[i] = grad_avoid_sum
 
+        #print('avoid_cost shape is ', avoid_cost.shape)
+        # print('target_cost shape is ', target_cost.shape)
+        # print('bary_cost shape is ', bary_cost.shape)
+
         # Total cost
-        cost = balance_param * target_cost + (1 - balance_param) * bary_cost + kappa * avoid_cost
+        cost = balance_param * target_cost + (1 - balance_param) * bary_cost + kappa * np.sum(avoid_cost)
 
         # total gradient
         grad_agent = 2 * balance_param * diff_target + 2 * (1 - balance_param) * diff_bary + avoid_grad_all
