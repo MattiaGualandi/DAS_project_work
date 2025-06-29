@@ -4,7 +4,7 @@ from time import sleep
 from std_msgs.msg import Float64MultiArray as MsgFloat
 import numpy as np
 from task2.globals import COMUNICATION_RATE as CR
-from task2.utils_ros2 import aggregative_cost_fcn, phi
+from task2.utils_ros2 import aggregative_cost_fcn, aggregative_collision_avoidance_cost_fcn, phi
 
 class TheAgent(Node):
     def __init__(self):
@@ -47,7 +47,15 @@ class TheAgent(Node):
         self.alpha = get_param("alpha").value
         self.gamma = get_param("gamma").value
 
-        self.agg_cost_fcn = aggregative_cost_fcn(np.array(self.target_location), self.gamma)
+        self.collision_avoidance = get_param("collision_avoidance").value
+        self.d_safe = get_param("d_safe").value
+        if self.collision_avoidance:
+            self.get_logger().info("Collision avoidance enabled")
+            self.agg_cost_fcn = aggregative_collision_avoidance_cost_fcn(
+                np.array(self.target_location), self.gamma, self.d_safe, kappa=0.002)
+        else:
+            self.agg_cost_fcn = aggregative_cost_fcn(np.array(self.target_location), self.gamma)
+
         self.phi = phi
 
         self.k = 0
@@ -78,7 +86,10 @@ class TheAgent(Node):
     def initialize_agent_state(self):
         self.z_i = np.array(self.z0)
         self.s_i = self.phi(self.z_i)[0]
-        self.v_i = self.agg_cost_fcn(self.z_i, self.s_i)[2]
+        if self.collision_avoidance:
+            self.v_i = self.agg_cost_fcn(self.z_i, [0, 0], self.s_i)[2]
+        else:        
+            self.v_i = self.agg_cost_fcn(self.z_i, self.s_i)[2]
         self.publish_agent_state()
 
     def gradient_tracking_step(self):
@@ -86,25 +97,29 @@ class TheAgent(Node):
         z_old = self.z_i.copy()
         s_old = self.s_i.copy()
         v_old = self.v_i.copy()
+        z_neighbors = []
         s_j_sum = np.zeros((d,), dtype=float)
         v_j_sum = np.zeros((d,), dtype=float)
+
 
         for j in self.neighbors:
             data = self.received_data[j].pop(0)
             z_j = np.array(data[1:1 + d])
             s_j = np.array(data[1 + d:1 + 2 * d])
             v_j = np.array(data[1 + 2 * d:1 + 3 * d])
+
+            z_neighbors.append(z_j)
             s_j_sum += self.neighbors_weights[j] * s_j
             v_j_sum += self.neighbors_weights[j] * v_j
 
-        _, grad_z_old, grad_s_old = self.agg_cost_fcn(z_old, s_old)
+        _, grad_z_old, grad_s_old = self.agg_cost_fcn(z_old, z_neighbors, s_old) if self.collision_avoidance else self.agg_cost_fcn(z_old, s_old)
         phi_old, grad_phi_old = self.phi(z_old)
 
         self.z_i = z_old - self.alpha * (grad_z_old + grad_phi_old * v_old)
         phi_new, _ = self.phi(self.z_i)
         self.s_i = s_j_sum + phi_new - phi_old
 
-        _, _, grad_s_new = self.agg_cost_fcn(self.z_i, self.s_i)
+        _, _, grad_s_new = self.agg_cost_fcn(self.z_i, z_neighbors, self.s_i) if self.collision_avoidance else self.agg_cost_fcn(self.z_i, self.s_i)
         self.v_i = v_j_sum + grad_s_new - grad_s_old
 
         self.get_logger().info(f"At time {self.k} estimates baricenter at {self.s_i}")

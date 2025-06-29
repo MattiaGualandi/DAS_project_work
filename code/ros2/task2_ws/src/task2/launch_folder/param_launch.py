@@ -18,9 +18,14 @@ d = D
 max_iter = MAX_ITER
 alpha = ALPHA
 gamma = GAMMA
+collision_avoidance = True
+d_safety = 8
 
 # Create communication graph
-A, Adj, neigh = create_graph(N, topology = "erdos", p_er = 0.5) # Graph type can be "erdos", "cycle", "path", or "star"
+if collision_avoidance:
+    A, Adj, neigh = create_graph(N, topology = "erdos", p_er = 1.0)
+else:
+    A, Adj, neigh = create_graph(N, topology = "erdos", p_er = 0.5) # Graph type can be "erdos", "cycle", "path", or "star"
 
 # Generate random initial positions
 x = np.random.randint(low=0, high=50, size=(N, d))
@@ -50,6 +55,8 @@ def launch_setup(context, *args, **kwargs):
                         "max_iter": max_iter,
                         "alpha": alpha,
                         "gamma": gamma,
+                        "collision_avoidance": collision_avoidance,
+                        "d_safe": d_safety,
                     }],
                     output="screen",
                     prefix=f"""xterm -fa "Monospace" -fs 10 -title "Agent_{i}" -e bash -c 'exec "$0" "$@"'""",

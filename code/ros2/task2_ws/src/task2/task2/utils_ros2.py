@@ -51,6 +51,23 @@ def aggregative_cost_fcn(target_locations, gamma=0.5):
         vals = gamma * np.linalg.norm(zk - target_locations, axis=ax)**2 + (1-gamma)* np.linalg.norm(zk - sigmas, axis=ax)**2
         grads_z = 2 * (gamma * (zk - target_locations) + (1-gamma) * (zk - sigmas))
         grads_sigma = -2 * (1-gamma) * (zk - sigmas) 
+        print('cost function no collision avoidance')
+        return vals, grads_z, grads_sigma
+    return cost_fcn
+
+def aggregative_collision_avoidance_cost_fcn(target_locations, gamma=0.5, d_safe=0.05, kappa=0.002):
+    ax = target_locations.ndim - 1
+    def cost_fcn(z_i_k, z_j_k, sigmas):
+        avoid_val = 0.0
+        avoid_grad = np.array([0.0, 0.0])
+        for z_j in z_j_k:
+            avoid_val += -np.log(np.linalg.norm(z_i_k - z_j)**2 - d_safe**2)
+            term_1 = (-2 * kappa * (z_i_k - z_j))
+            term_2 = (np.linalg.norm(z_i_k - z_j)**2 - d_safe**2)
+            avoid_grad += term_1 / term_2
+        vals = gamma * np.linalg.norm(z_i_k - target_locations, axis=ax)**2 + (1-gamma)* np.linalg.norm(z_i_k - sigmas, axis=ax)**2 + kappa * avoid_val
+        grads_z = 2 * (gamma * (z_i_k - target_locations) + (1-gamma) * (z_i_k - sigmas)) + avoid_grad
+        grads_sigma = -2 * (1-gamma) * (z_i_k - sigmas)
         return vals, grads_z, grads_sigma
     return cost_fcn
 
