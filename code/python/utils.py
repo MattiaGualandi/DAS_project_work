@@ -135,7 +135,7 @@ def make_localization_cost(target_dist, agent_pos):
         agent_num, target_num = target_dist.shape
         
         z = z.reshape(z.shape[0], target_num, dim)  # Shape: (N, NT, d), per-agent estimate of targets
-        cost=0
+        cost=np.zeros(agent_num)
         grad=np.zeros((agent_num, target_num, dim))
 
         for j in range(target_num):
@@ -190,7 +190,7 @@ def make_target_points(num_pts, d, center_pt=(0, 0), rad=1, random=True):
 def make_aggregative_cost(target_pos, balance_param=0.5):
     def cost_fn(z_var, barycenter):
         # z_var and barycenter are (dim,)
-        cost = balance_param * np.linalg.norm(z_var - target_pos)**2 + (1-balance_param) * np.linalg.norm(z_var - barycenter)**2
+        cost = balance_param * np.linalg.norm(z_var - target_pos, axis=1)**2 + (1-balance_param) * np.linalg.norm(z_var - barycenter, axis=1)**2
         grad_agent = 2 * (balance_param * (z_var - target_pos) + (1-balance_param) * (z_var - barycenter))
         grad_bary = -2 * (1-balance_param) * (z_var - barycenter)
         return cost, grad_agent, grad_bary
@@ -201,29 +201,22 @@ def make_aggregative_cost_collision_avoidance(adj, target_pos, balance_param=0.5
         # agregative terms
         diff_target = z_var - target_pos
         diff_bary = z_var - barycenter
-        target_cost = np.linalg.norm(diff_target) ** 2
-        bary_cost = np.linalg.norm(diff_bary) ** 2
+        target_cost = np.linalg.norm(diff_target, axis=1) ** 2
+        bary_cost = np.linalg.norm(diff_bary, axis=1) ** 2
 
-        avoid_cost = 0.0
+        avoid_cost = np.zeros(z_var.shape[0])
         avoid_grad_all = np.zeros_like(z_var)
         for i, z_i in enumerate(z_var):
-            # print('neighbors adj', adj[i] == 1)
-            # print('z_var is ', z_var)
-            # print('z_var shape is', z_var.shape)
             i_distances = z_i - z_var[adj[i] == 1]
             dist_sq = np.linalg.norm(i_distances, axis=1)**2
-            avoid_cost += -np.log(dist_sq - d_safe**2)
+            avoid_cost [i] = np.sum(-np.log(dist_sq - d_safe**2))
 
             grad_avoid = (-2 * kappa * i_distances) * (1 / (dist_sq - d_safe**2)).reshape(-1, 1)
             grad_avoid_sum = np.sum(grad_avoid, axis=0)
             avoid_grad_all[i] = grad_avoid_sum
 
-        #print('avoid_cost shape is ', avoid_cost.shape)
-        # print('target_cost shape is ', target_cost.shape)
-        # print('bary_cost shape is ', bary_cost.shape)
-
         # Total cost
-        cost = balance_param * target_cost + (1 - balance_param) * bary_cost + kappa * np.sum(avoid_cost)
+        cost = balance_param * target_cost + (1 - balance_param) * bary_cost + kappa * avoid_cost
 
         # total gradient
         grad_agent = 2 * balance_param * diff_target + 2 * (1 - balance_param) * diff_bary + avoid_grad_all
@@ -236,7 +229,6 @@ def make_aggregative_cost_collision_avoidance(adj, target_pos, balance_param=0.5
 
 # Compute dynamic adjacency matrix based on communication radius (for collision avoidance case in task 2.2)
 def compute_dynamic_adjacency_and_weights(z, comm_radius = 0.1):
-    # print('z shape inside dynmic update', z.shape)
     N = z.shape[0]
     adjacency = np.zeros((N, N), dtype=int)
     for i in range(N):
