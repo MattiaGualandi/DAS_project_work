@@ -113,6 +113,7 @@ def plot_all_losses_and_gradients(results_cost, results_gradient, graph_types, c
     plt.tight_layout()
     plt.show()
 
+#########################################################################################################################################
 # Function for task 1.2
 
 # Compute noisy and true distance matrices between agents and targets
@@ -170,6 +171,7 @@ def animate_localization(agent_pos, target_pos, est_traj, graph_label):
     plt.grid(True, linestyle='--', alpha=0.6)
     plt.show()
 
+#########################################################################################################################################
 # Function for task 2.1
 
 # Generate points on a circle or randomly
@@ -186,10 +188,9 @@ def make_target_points(num_pts, d, center_pt=(0, 0), rad=1, random=True):
             points.append((x, y))
     return np.array(points)
 
-# Aggregative cost and gradients for a single agent (not vectorized)
+# Aggregative cost and gradients
 def make_aggregative_cost(target_pos, balance_param=0.5):
     def cost_fn(z_var, barycenter):
-        # z_var and barycenter are (dim,)
         cost = balance_param * np.linalg.norm(z_var - target_pos, axis=1)**2 + (1-balance_param) * np.linalg.norm(z_var - barycenter, axis=1)**2
         grad_agent = 2 * (balance_param * (z_var - target_pos) + (1-balance_param) * (z_var - barycenter))
         grad_bary = -2 * (1-balance_param) * (z_var - barycenter)
@@ -204,6 +205,7 @@ def make_aggregative_cost_collision_avoidance(adj, target_pos, balance_param=0.5
         target_cost = np.linalg.norm(diff_target, axis=1) ** 2
         bary_cost = np.linalg.norm(diff_bary, axis=1) ** 2
 
+        # collision avoidance terms
         avoid_cost = np.zeros(z_var.shape[0])
         avoid_grad_all = np.zeros_like(z_var)
         for i, z_i in enumerate(z_var):
@@ -218,7 +220,7 @@ def make_aggregative_cost_collision_avoidance(adj, target_pos, balance_param=0.5
         # Total cost
         cost = balance_param * target_cost + (1 - balance_param) * bary_cost + kappa * avoid_cost
 
-        # total gradient
+        # Total gradient
         grad_agent = 2 * balance_param * diff_target + 2 * (1 - balance_param) * diff_bary + avoid_grad_all
 
         grad_bary = -2 * (1 - balance_param) * diff_bary
@@ -227,8 +229,8 @@ def make_aggregative_cost_collision_avoidance(adj, target_pos, balance_param=0.5
 
     return cost_fn
 
-# Compute dynamic adjacency matrix based on communication radius (for collision avoidance case in task 2.2)
-def compute_dynamic_adjacency_and_weights(z, comm_radius = 0.1):
+# Compute dynamic adjacency matrix based on communication radius
+def compute_dynamic_adjacency_and_weights(z, comm_radius = 0.3):
     N = z.shape[0]
     adjacency = np.zeros((N, N), dtype=int)
     for i in range(N):
@@ -245,7 +247,7 @@ def compute_dynamic_adjacency_and_weights(z, comm_radius = 0.1):
         weighted_adj[i, i] = 1 - np.sum(weighted_adj[i])
     return adjacency, weighted_adj
 
-def get_sensed_parameters(z, target_position, collision_avoidance, comm_radius = 0.1):
+def get_sensed_parameters(z, target_position, collision_avoidance, comm_radius = 0.3):
     adj, A = compute_dynamic_adjacency_and_weights(z, comm_radius=comm_radius)
     if collision_avoidance:
         cost_fcns = make_aggregative_cost_collision_avoidance(adj, target_position, balance_param=0.5, d_safe=0.05, kappa=0.002)
@@ -259,22 +261,22 @@ def phi(z_var):
 
 # Distributed aggregative tracking
 def initialize_aggregative_states(z0, cost_fcns):
-    s0, phi_grad = phi(z0)                     # Initialize s with the contribution of z[0] to sigma estimate
+    s0, phi_grad = phi(z0)                      # Initialize s with the contribution of z[0] to sigma estimate
     costs, grad_z_0, v0 = cost_fcns(z0, s0)     # Initialize cost and v with the gradient respect to sigma of the cost function at z[0] and s[0]
     return s0, v0, costs, phi_grad, grad_z_0
 
 def compute_cost_grad_distr(costs, grad_zk, phi_grad, vk):
-    cost_distributed_k = np.sum(costs)             # Cost as the sum of the local costs
-    gradient = grad_zk + phi_grad * vk             # Gradient for the first iteration
+    cost_distributed_k = np.sum(costs)             
+    gradient = grad_zk + phi_grad * vk             
     gradient_norm_k = np.linalg.norm(gradient)
     return cost_distributed_k, gradient_norm_k
 
 def compute_cost_grad_centr(phi_k, cost_fcns,z_k, phi_grad):
-    sigma = np.mean(phi_k, axis=0)             # Actual Baricenter at iteration 0
-    costs, cost_grad_z_centr, cost_grad_sigma_centr = cost_fcns(z_k, sigma)                # Compute centralized cost and gradients
-    cost_centralized_k = np.sum(costs)             # Cost as the sum of the local costs
-    gradient = cost_grad_z_centr + phi_grad*np.mean(cost_grad_sigma_centr, axis=0)    # Centralized gradient for the first iteration
-    gradient_norm_k = np.linalg.norm(gradient)     # Norm of the gradient
+    sigma = np.mean(phi_k, axis=0)            
+    costs, cost_grad_z_centr, cost_grad_sigma_centr = cost_fcns(z_k, sigma)         # Compute centralized cost and gradients
+    cost_centralized_k = np.sum(costs)             
+    gradient = cost_grad_z_centr + phi_grad*np.mean(cost_grad_sigma_centr, axis=0)  # Centralized gradient for the first iteration
+    gradient_norm_k = np.linalg.norm(gradient)    
     return cost_centralized_k, gradient_norm_k
 
 def update_aggregative_states(A, z_k, s_k, v_k, cost_fcns, alpha):
@@ -289,7 +291,7 @@ def update_aggregative_states(A, z_k, s_k, v_k, cost_fcns, alpha):
 
     return z_k_1, s_k_1, v_k_1, phi_new, phi_grad_new, cost_new, cost_grad_z_new
 
-def run_aggregative_tracking(graph_type, z, targets_pos, alpha, eps, maxIters, balance_param = 0.5, collision_avoidance=False, d_safe=0.05, sensing_graph=False, communication_radius = 0.1):
+def run_aggregative_tracking(graph_type, z, targets_pos, alpha, eps, maxIters, balance_param = 0.5, collision_avoidance=False, d_safe=0.05, sensing_graph=False, communication_radius = 0.3):
     s = np.zeros_like(z)
     v = np.zeros_like(z)   
     gradient_norm_history = np.zeros(maxIters)
@@ -316,8 +318,6 @@ def run_aggregative_tracking(graph_type, z, targets_pos, alpha, eps, maxIters, b
 
     for k in range(maxIters - 1):
         # Update z, s, v, phi, cost and grad
-        #z[k+1], s[k+1], v[k+1], phi_new, phi_grad_new, cost_new, cost_grad_z_new = update_aggregative_states(A, z[k], s[k], v[k], cost_fcns, alpha, d_safe=0.05, kappa=0.001, epsilon=1e-3)
-
         z[k + 1], s[k + 1], v[k + 1], phi_new, phi_grad_new, cost_new, cost_grad_z_new = update_aggregative_states(weighted_adj, z[k], s[k], v[k], cost_fcns, alpha)
 
         if sensing_graph:

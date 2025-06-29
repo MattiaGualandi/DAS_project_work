@@ -44,18 +44,18 @@ def make_target_points(num_pts, center_pt=(0, 0), rad=50):
         points.append((x, y))
     return np.array(points).tolist()
 
-# Cost function and phi function for aggregative algorithm
+# Aggregative cost function
 def aggregative_cost_fcn(target_locations, gamma=0.5):
     ax = target_locations.ndim - 1
     def cost_fcn(zk, sigmas):
         vals = gamma * np.linalg.norm(zk - target_locations, axis=ax)**2 + (1-gamma)* np.linalg.norm(zk - sigmas, axis=ax)**2
         grads_z = 2 * (gamma * (zk - target_locations) + (1-gamma) * (zk - sigmas))
-        grads_sigma = -2 * (1-gamma) * (zk - sigmas) 
-        print('cost function no collision avoidance')
+        grads_sigma = -2 * (1-gamma) * (zk - sigmas)
         return vals, grads_z, grads_sigma
     return cost_fcn
 
-def aggregative_collision_avoidance_cost_fcn(target_locations, gamma=0.5, d_safe=0.05, kappa=0.002):
+# Aggregative collision avoidance cost function
+def aggregative_collision_avoidance_cost_fcn(target_locations, gamma=0.5, d_safe=8, kappa=10e-9):
     ax = target_locations.ndim - 1
     def cost_fcn(z_i_k, z_j_k, sigmas):
         avoid_val = 0.0

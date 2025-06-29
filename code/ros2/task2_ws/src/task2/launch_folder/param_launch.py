@@ -18,6 +18,8 @@ d = D
 max_iter = MAX_ITER
 alpha = ALPHA
 gamma = GAMMA
+
+# Collision avoidance parameters
 collision_avoidance = True
 d_safety = 8
 

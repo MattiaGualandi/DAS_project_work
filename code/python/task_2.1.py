@@ -8,12 +8,12 @@ from utils import make_target_points, make_aggregative_cost, make_aggregative_co
 num_agents = 20
 state_dim = 2
 convergence_tol = 1e-7
-max_iterations = 20000
+max_iterations = 6000
 step_size = 0.003
 gamma = 0.5
 collision_avoidance = True
-d_safety = 0.05  # Safe distance for collision avoidance
-sensing_graph = False  # Use sensing graph for collision avoidance
+d_safety = 0.05             # Safe distance for collision avoidance
+sensing_graph = False       # Use sensing graph for collision avoidance
 comm_radius = 0.3
 
 # Generate target positions in a circular formation
@@ -21,8 +21,11 @@ comm_radius = 0.3
 #When random=True, the targets are placed randomly
 target_positions = make_target_points(num_agents,d=state_dim, random=False)
 
+# Create aggregative cost function for each agent
+#cost_fns = make_aggregative_cost(target_positions, gamma)
+
 # Define the types of graphs to simulate
-graph_types = ['erdos', 'cycle', 'path', 'star']
+graph_types = ['erdos']#, 'cycle', 'path', 'star']
 
 results_cost = {}
 results_gradient = {}
@@ -79,18 +82,12 @@ for graph_type in graph_types:
                                                                     sensing_graph=sensing_graph,
                                                                     communication_radius=comm_radius
                                                                     )
-
-    if cost_hist is None or grad_hist is None or z_traj is None or s_traj is None:
-        continue
     
     # Store the results for analysis
     results_cost[graph_type] = cost_hist
     results_gradient[graph_type] = grad_hist
     results_z[graph_type] = z_traj
     results_s[graph_type] = s_traj
-
-# Overwrite graph_types to ensure it matches the results
-graph_types = list(results_cost.keys())
 
 # === Plot Results for all Topologies ===
 plot_all_losses_and_gradients(results_cost, results_gradient, graph_types)  

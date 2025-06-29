@@ -52,7 +52,7 @@ class TheAgent(Node):
         if self.collision_avoidance:
             self.get_logger().info("Collision avoidance enabled")
             self.agg_cost_fcn = aggregative_collision_avoidance_cost_fcn(
-                np.array(self.target_location), self.gamma, self.d_safe, kappa=0.002)
+                np.array(self.target_location), self.gamma, self.d_safe, kappa=10e-9)
         else:
             self.agg_cost_fcn = aggregative_cost_fcn(np.array(self.target_location), self.gamma)
 

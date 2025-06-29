@@ -1,4 +1,4 @@
-#  Task 1.2– Cooperative multi-robot target localization
+# Task 1.2– Cooperative multi-robot target localization
 import numpy as np
 np.random.seed(0)
 from utils import compute_distances, make_localization_cost, build_custom_graph, run_gradient_tracking, plot_all_losses_and_gradients, animate_localization
