@@ -81,11 +81,12 @@ def run_gradient_tracking(adjacency_matrix, z, cost_functions, step_size, tolera
 def plot_all_losses_and_gradients(results_cost, results_gradient, graph_types, cost_opt=None,plot_type=2):
     print("Plotting results for all topologies")
     fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+    graph_types = list(results_cost.keys())
 
     # Plot cost evolution (adjusted by optimal cost)
     #plot_type = 1 for Cost Difference Evolution, 2 for Distributed Cost log scale
     if plot_type == 1:
-        for graph_type in graph_types:
+        for graph_type in results_cost.keys():
             axes[0].plot(results_cost[graph_type] - cost_opt, label=f"Cost Difference Evolution ({graph_type})")
     elif plot_type == 2:
         for graph_type in graph_types:
@@ -299,15 +300,20 @@ def run_aggregative_tracking(graph_type, z, targets_pos, alpha, eps, maxIters, b
     gradient_norm_history = np.zeros(maxIters)
     cost_history = np.zeros(maxIters)
     if sensing_graph:
-        # print(z[0].shape)
         weighted_adj, cost_fcns = get_sensed_parameters(z[0], targets_pos, collision_avoidance, comm_radius=communication_radius)
     else:
         N = z.shape[1]
-        # print(N)
-        adj, weighted_adj = build_custom_graph(num_nodes=N,
-                                               graph_type=graph_type,
-                                               probability_erdos=1.0 if collision_avoidance else 0.5)
-        cost_fcns = make_aggregative_cost_collision_avoidance(adj=adj, target_pos=targets_pos, balance_param=balance_param, d_safe=d_safe, kappa=0.002) if collision_avoidance else make_aggregative_cost(targets_pos, balance_param=balance_param) 
+        if collision_avoidance:
+            if graph_type != "erdos":
+                print("Collision avoidance is only supported with Erdos-Renyi graph type. Using Erdos-Renyi with high probability for collision avoidance.")
+                return None, None, None, None
+            # Build a connected graph with collision avoidance, use Erdos-Renyi with high probability for collision avoidance
+            adj, weighted_adj = build_custom_graph(num_nodes=N, graph_type=graph_type, probability_erdos=1.0)
+            cost_fcns = make_aggregative_cost_collision_avoidance(adj=adj, target_pos=targets_pos, balance_param=balance_param, d_safe=d_safe, kappa=0.002)
+        else:
+            # Build a connected graph without collision avoidance
+            adj, weighted_adj = build_custom_graph(num_nodes=N, graph_type=graph_type, probability_erdos=0.5)
+            cost_fcns = make_aggregative_cost(target_pos=targets_pos, balance_param=balance_param)
 
     s[0], v[0], costs, phi_grad, grad_z_0 = initialize_aggregative_states(z[0], cost_fcns)
     #cost_history[0], gradient_norm_history[0] = compute_cost_grad_distr(costs, grad_z_0, phi_grad, v[0])

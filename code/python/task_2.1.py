@@ -13,7 +13,7 @@ step_size = 0.003
 gamma = 0.5
 collision_avoidance = True
 d_safety = 0.05  # Safe distance for collision avoidance
-sensing_graph = True  # Use sensing graph for collision avoidance
+sensing_graph = False  # Use sensing graph for collision avoidance
 comm_radius = 0.3
 
 # Generate target positions in a circular formation
@@ -25,7 +25,7 @@ target_positions = make_target_points(num_agents,d=state_dim, random=False)
 #cost_fns = make_aggregative_cost(target_positions, gamma)
 
 # Define the types of graphs to simulate
-graph_types = ['erdos']#, 'cycle', 'path', 'star']
+graph_types = ['erdos', 'cycle']#, 'path', 'star']
 
 results_cost = {}
 results_gradient = {}
@@ -82,6 +82,9 @@ for graph_type in graph_types:
                                                                     sensing_graph=sensing_graph,
                                                                     communication_radius=comm_radius
                                                                     )
+
+    if cost_hist is None or grad_hist is None or z_traj is None or s_traj is None:
+        continue
     
     # Store the results for analysis
     results_cost[graph_type] = cost_hist
@@ -93,5 +96,7 @@ for graph_type in graph_types:
 plot_all_losses_and_gradients(results_cost, results_gradient, graph_types)  
     
 # Animate the evolution of the agents' states
-for graph_type in graph_types:
+for graph_type in results_z.keys():
     animate_aggregative(results_z[graph_type], target_positions, results_s[graph_type], graph_type)
+# for graph_type in graph_types:
+#     animate_aggregative(results_z[graph_type], target_positions, results_s[graph_type], graph_type)
