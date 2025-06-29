@@ -53,9 +53,12 @@ for graph_type in graph_types:
     results_consensus_error[graph_type] = np.linalg.norm(z_traj - z_avg[:, None, :], axis=2)
     results_z[graph_type] = z_traj
 
+# Overwrite graph_types to ensure it matches the results
+graph_types = list(results_cost.keys())
+
 # === Plot Results for Each Topology ===
 plot_all_losses_and_gradients(results_cost, results_gradient, graph_types, cost_opt, plot_type=2)
-  
+
 for graph_type in graph_types:
     # Animate the evolution of the agents' state estimates
     animate_localization(agent_positions, target_positions, results_z[graph_type], graph_type)

@@ -21,11 +21,8 @@ comm_radius = 0.3
 #When random=True, the targets are placed randomly
 target_positions = make_target_points(num_agents,d=state_dim, random=False)
 
-# Create aggregative cost function for each agent
-#cost_fns = make_aggregative_cost(target_positions, gamma)
-
 # Define the types of graphs to simulate
-graph_types = ['erdos', 'cycle']#, 'path', 'star']
+graph_types = ['erdos', 'cycle', 'path', 'star']
 
 results_cost = {}
 results_gradient = {}
@@ -92,11 +89,12 @@ for graph_type in graph_types:
     results_z[graph_type] = z_traj
     results_s[graph_type] = s_traj
 
+# Overwrite graph_types to ensure it matches the results
+graph_types = list(results_cost.keys())
+
 # === Plot Results for all Topologies ===
 plot_all_losses_and_gradients(results_cost, results_gradient, graph_types)  
     
 # Animate the evolution of the agents' states
-for graph_type in results_z.keys():
+for graph_type in graph_types:
     animate_aggregative(results_z[graph_type], target_positions, results_s[graph_type], graph_type)
-# for graph_type in graph_types:
-#     animate_aggregative(results_z[graph_type], target_positions, results_s[graph_type], graph_type)

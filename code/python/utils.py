@@ -81,12 +81,11 @@ def run_gradient_tracking(adjacency_matrix, z, cost_functions, step_size, tolera
 def plot_all_losses_and_gradients(results_cost, results_gradient, graph_types, cost_opt=None,plot_type=2):
     print("Plotting results for all topologies")
     fig, axes = plt.subplots(1, 2, figsize=(14, 5))
-    graph_types = list(results_cost.keys())
 
     # Plot cost evolution (adjusted by optimal cost)
     #plot_type = 1 for Cost Difference Evolution, 2 for Distributed Cost log scale
     if plot_type == 1:
-        for graph_type in results_cost.keys():
+        for graph_type in graph_types:
             axes[0].plot(results_cost[graph_type] - cost_opt, label=f"Cost Difference Evolution ({graph_type})")
     elif plot_type == 2:
         for graph_type in graph_types:
